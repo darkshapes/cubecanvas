@@ -1,0 +1,19 @@
+{
+  "name": "cubecanvas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "One rotating wireframe cube holding an invisible N³ lattice of cells (Canvas 2D, no build step).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/",
+    "typecheck": "tsc --noEmit",
+    "start": "npx http-server . -p 5173"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.9",
+    "typescript": "^5.9.3"
+  }
+}

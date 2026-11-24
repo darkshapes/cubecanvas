@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CubeCanvas</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0b0b0c;
+        color: #d6d6d6;
+        font: 13px/1.4 ui-monospace, monospace;
+        overflow: hidden;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+      }
+
+      /* Corner placement; fit-scale must keep the cube clear of this box (Phase 31). */
+      #panel {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        max-width: 32rem;
+        padding: 8px 10px;
+        border: 1px solid #2c2c30;
+        border-radius: 6px;
+        background: rgb(11 11 12 / 78%);
+        user-select: none;
+      }
+
+      #panel label {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+      }
+
+      #panel input[type="number"] {
+        width: 5ch;
+        background: #141416;
+        color: inherit;
+        border: 1px solid #2c2c30;
+        border-radius: 4px;
+        padding: 2px 4px;
+      }
+
+      #panel output {
+        color: #8b8b90;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Rotating cube with an invisible N³ lattice"></canvas>
+
+    <form id="panel">
+      <label>
+        N
+        <input id="n" type="number" min="16" step="16" value="16" />
+      </label>
+      <label>
+        focal
+        <input id="focal" type="number" min="16" step="1" />
+      </label>
+      <label>
+        spin
+        <input id="spin" type="number" step="0.05" value="0.15" />
+      </label>
+      <label>
+        orbit on drag
+        <input id="orbit" type="checkbox" checked />
+      </label>
+      <output><kbd>g</kbd> debug · <kbd>r</kbd> reset · wheel = depth</output>
+    </form>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
