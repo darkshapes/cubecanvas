@@ -1,0 +1,17 @@
+{
+  "name": "cubecanvas",
+  "private": true,
+  "version": "0.1.0",
+  "description": "One rotating wireframe cube over an N³ lattice, Canvas 2D only.",
+  "scripts": {
+    "test": "node --test tests/",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
