@@ -1,6 +1,7 @@
 {
   "name": "cubecanvas",
   "private": true,
+  "type": "module",
   "version": "0.1.0",
   "description": "One rotating wireframe cube over an N³ lattice, Canvas 2D only.",
   "scripts": {
