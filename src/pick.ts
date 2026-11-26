@@ -40,8 +40,8 @@ function computeEntry(ray: Ray, N: number): { point: Float64Array; cell: [number
   let tExit = Infinity;
 
   for (let axis = 0; axis < 3; axis++) {
-    const o = origin[axis];
-    const d = dir[axis];
+    const o = origin[axis]!;
+    const d = dir[axis]!;
     if (d === 0) {
       // Parallel: if origin is outside the slab, no intersection.
       if (o < 0 || o > N) {
@@ -67,9 +67,9 @@ function computeEntry(ray: Ray, N: number): { point: Float64Array; cell: [number
 
   // Compute entry point coordinates.
   const point = SCRATCH_ENTRY_POINT;
-  point[0] = origin[0] + tEnter * dir[0];
-  point[1] = origin[1] + tEnter * dir[1];
-  point[2] = origin[2] + tEnter * dir[2];
+  point[0] = origin[0]! + tEnter * dir[0]!;
+  point[1] = origin[1]! + tEnter * dir[1]!;
+  point[2] = origin[2]! + tEnter * dir[2]!;
 
   // Determine the cell indices (0 <= index < N).
   let gx = Math.floor(point[0]);
@@ -97,11 +97,11 @@ function buildRayImpl(
   outDir: Float64Array
 ): void {
   const r = rotation;
-  const r00 = r[0], r01 = r[1], r02 = r[2];
-  const r10 = r[3], r11 = r[4], r12 = r[5];
-  const r20 = r[6], r21 = r[7], r22 = r[8];
-  const a = (cursorScreen[0] - center[0]) / (scale * f);
-  const c = (center[1] - cursorScreen[1]) / (scale * f);
+  const r00 = r[0]!, r01 = r[1]!, r02 = r[2]!;
+  const r10 = r[3]!, r11 = r[4]!, r12 = r[5]!;
+  const r20 = r[6]!, r21 = r[7]!, r22 = r[8]!;
+  const a = (cursorScreen[0]! - center[0]!) / (scale * f);
+  const c = (center[1]! - cursorScreen[1]!) / (scale * f);
   // Camera at (0,0,-f) in view space.
   outOrigin[0] = r00 * 0 + r10 * 0 + r20 * (-f);
   outOrigin[1] = r01 * 0 + r11 * 0 + r21 * (-f);
@@ -132,19 +132,19 @@ export function createPickList(ray: Ray, N: number): PickList {
   }
 
   const { point, cell } = entry;
-  let gx = cell[0], gy = cell[1], gz = cell[2];
+  let gx = cell[0]!, gy = cell[1]!, gz = cell[2]!;
   const dir = ray.dir;
 
   // Compute initial tMax and tDelta for each axis.
   const tMax = [0, 0, 0];
   const tDelta = [0, 0, 0];
   for (let axis = 0; axis < 3; axis++) {
-    const d = dir[axis];
+    const d = dir[axis]!;
     if (d > 0) {
-      tMax[axis] = (cell[axis] + 1 - point[axis]) / d;
+      tMax[axis] = (cell[axis]! + 1 - point[axis]!) / d;
       tDelta[axis] = 1 / d;
     } else if (d < 0) {
-      tMax[axis] = (cell[axis] - point[axis]) / d; // d negative, result positive
+      tMax[axis] = (cell[axis]! - point[axis]!) / d; // d negative, result positive
       tDelta[axis] = 1 / -d;
     } else {
       tMax[axis] = Infinity;
@@ -164,17 +164,18 @@ export function createPickList(ray: Ray, N: number): PickList {
 
     // Find axis with smallest tMax.
     let axis = 0;
-    if (tMax[1] < tMax[axis]) axis = 1;
-    if (tMax[2] < tMax[axis]) axis = 2;
+    if (tMax[1]! < tMax[axis]!) axis = 1;
+    if (tMax[2]! < tMax[axis]!) axis = 2;
     if (tMax[axis] === Infinity) break;
 
     // Step to next cell along that axis.
-    if (dir[axis] > 0) {
+    const d = dir[axis]!;
+    if (d > 0) {
       if (axis === 0) gx++; else if (axis === 1) gy++; else gz++;
-    } else if (dir[axis] < 0) {
+    } else if (d < 0) {
       if (axis === 0) gx--; else if (axis === 1) gy--; else gz--;
     }
-    tMax[axis] += tDelta[axis];
+    tMax[axis] = tMax[axis]! + tDelta[axis]!;
   }
 
   return {
@@ -198,5 +199,5 @@ export function resetDepthIndex(pick: PickList): void {
 export function getPickedCell(pick: PickList): { gx: number; gy: number; gz: number } | null {
   if (pick.count === 0) return null;
   const i = pick.depthIndex * 3;
-  return { gx: pick.cells[i + 0], gy: pick.cells[i + 1], gz: pick.cells[i + 2] };
+  return { gx: pick.cells[i + 0]!, gy: pick.cells[i + 1]!, gz: pick.cells[i + 2]! };
 }

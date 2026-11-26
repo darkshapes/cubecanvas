@@ -77,7 +77,7 @@ test("A ray along an axis with a zero component returns finite tMax (no NaN)", (
 
   // Cursor such that the ray direction in object space has a zero x component.
   // For the ray direction: d = (a, c, 1). To have zero x, we need a = 0 => cursor.x = center.x.
-  const cursor = v2(center[0], 250); // same x as center, different y
+  const cursor = v2(center[0]!, 250); // same x as center, different y
   const ray = buildRay(cursor, center, scale, f, rot);
   const pick = createPickList(ray, N);
 
