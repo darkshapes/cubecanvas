@@ -91,7 +91,7 @@ export function render(state: {
   // Helper: project an object-space point to screen coords (CSS pixels)
   function projectPoint(x: number, y: number, z: number): Float64Array {
     scratchP[0] = x; scratchP[1] = y; scratchP[2] = z;
-    return project(scratchP, projectionCenter, scale, f, rotation, scratchOut);
+    return project(scratchP, projectionCenter, scale, f, rotation, N, scratchOut);
   }
 
   // Helper: fill faceVertBuffer with the 4 vertices of a face (in object space)

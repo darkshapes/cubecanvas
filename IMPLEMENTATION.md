@@ -40,7 +40,7 @@ Goal: headless occupancy store. `lattice.ts` and `pick.ts` MUST NOT touch the DO
 
 Steps:
 1. Implement `createLattice(N)` returning a plain object holding:
-   - `N` (rounded up to the next multiple of 16, minimum 16),
+    - `N` (any positive integer, minimum 1),
    - `occupied: Uint8Array(N³)` (0 empty, 1 placed),
    - `toggle(gx, gy, gz)` flipping one cell and returning the new state (`0` or `1`),
    - `inBounds(gx, gy, gz)` bounds test,
@@ -56,7 +56,7 @@ Completion tests (`tests/lattice.test.ts`):
 - `toggle` flips state; `toggle` twice restores the original state.
 - Out-of-bounds neighbour yields a face; a shared internal face (both cells placed) yields none.
 - `enumerateFaces` cost scales with placed count, not `N³` (empty lattice → zero faces; one placed cell → up to 6 faces).
-- `N < 16` becomes `16`; `N % 16 !== 0` rounds up to the next multiple of 16.
+- `N` can be any positive integer (no rounding)
 - `inBounds` rejects coordinates outside `[0, N)`.
 
 ---
@@ -68,10 +68,12 @@ Goal: headless 3D→2D projection with rotation, perspective, and fit-scale. No 
 Steps:
 1. Implement rotation matrix builder: yaw about `y`, pitch about `x`, roll about `z`, in object space on a fixed lattice frame. Compose into a single 3×3 matrix.
 2. Implement `project(p, center, scale, f)`:
-   - Screen point from object point `p` is `s = center + scale * (p.x * f / (f + p.z), p.y * f / (f + p.z))`.
-   - Screen `y` increases downward — negate `p.y` when computing the screen point so cube up is screen up.
+    - Rotation is performed about the cube's center (N/2, N/2, N/2). The cube occupies [0, N]^3.
+    - Screen point: `s = center + scale * (pv.x * f / (f + pv.z), -pv.y * f / (f + pv.z))` where pv = rotated + translated point.
+    - Screen `y` increases downward — negate the y component.
 3. Implement `unproject(s, center, scale, f, rotation)` inverting the projection (transpose the rotation matrix, giving object-space ray through the cursor).
 4. Implement `fitScale(N, viewportW, viewportH, f)` deriving pixels-per-cell so the cube fits ~80% of the viewport across all three axes. Must be recomputed on `N` change and on resize.
+    - The cube extends from (0,0,0) to (N,N,N) with rotation about its center.
 5. `f` in units of lattice cells, `f >= 1.5 * N`. Expose it (parameter, not hardcoded).
 6. No DOM access. No allocation hot paths (preallocate scratch matrices/vectors).
 
@@ -79,7 +81,7 @@ Completion tests (`tests/projection.test.ts`):
 - `project` then `unproject` round-trips within `1e-6` for arbitrary object points.
 - `unproject` is the inverse of `project` for any rotation, not just identity (test with non-zero yaw/pitch/roll).
 - `N = 16` and `N = 1024` both fit inside the viewport at the computed `scale` (projected extents ≤ 80% of viewport).
-- `N % 16 !== 0` rounds up to the next multiple of 16; `N < 16` becomes `16` (shared rule with lattice, test here too or delegate).
+- No rounding rules; any positive N is valid.
 - `f >= 1.5 * N` enforced.
 
 ---
@@ -151,6 +153,7 @@ Steps:
    - Drag (no modifier) orbits the cube; orbiting must not toggle cells.
    - Do not warp the hardware cursor; draw a crosshair inside the canvas instead.
 4. `N` config: changeable at runtime by UI control or query parameter (`?n=64`). Changing `N` rounds up to a multiple of 16, discards placed cells, and rebuilds.
+    - Any positive integer N is allowed; no rounding.
 5. Expose config through `?param=` on the URL (`n`, `focal`, `spin`, `orbitOnDrag`, `debug`) and the DOM control panel.
 6. No module imports from `main.ts` (main imports the modules, not vice versa).
 7. No allocation inside the frame loop.
@@ -161,7 +164,7 @@ Completion tests:
 - Wheel changes the depth index; `z <i>/<count>` readout updates; the ghost moves along the view axis.
 - Orbit-drag never places a cell; a still click places one.
 - `g` toggles the debug overlay (delegated to Phase 6); `r` resets placed cells to hollow.
-- `?n=1024` reports the ~1 GiB allocation before making it (known hard part) and does not allocate silently.
+ - `?n=1024` reports the ~1 GiB allocation before making it (known hard part) and does not allocate silently.
 
 ---
 

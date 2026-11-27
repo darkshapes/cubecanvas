@@ -10,15 +10,8 @@ const MAT_SCRATCH = new Float64Array(9);
 const MAT_SCRATCH2 = new Float64Array(9);
 const VEC_A = new Float64Array(3);
 const VEC_B = new Float64Array(3);
-
-// Round N up to a multiple of 16, minimum 16. (Shared rule with the lattice.)
-export function roundUpN(n: number): number {
-  let N = n | 0;
-  if (N < 16) N = 16;
-  const rem = N % 16;
-  if (rem !== 0) N += 16 - rem;
-  return N;
-}
+const SCRATCH_EYE = new Float64Array(3);
+const SCRATCH_DIR = new Float64Array(3);
 
 // Build rotation matrix: yaw about Y, pitch about X, roll about Z,
 // composed as R = Ry(yaw) * Rx(pitch) * Rz(roll) (intrinsic / object-space).
@@ -57,13 +50,33 @@ function transpose3(M: Mat3, out: Mat3): Mat3 {
 }
 
 // Project object point p to screen.
-//   pv = rot * p
-//   s = center + scale * (px * f / (f + pz), -py * f / (f + pz))  // screen y down
+// Rotation is about the cube's center (N/2, N/2, N/2).
+//   pRel = p - cubeCenter
+//   pRot = rot * pRel
+//   pv = pRot + cubeCenter
+//   s = center + scale * (pv.x * f / (f + pv.z), -pv.y * f / (f + pv.z))  // screen y down
 export function project(
-  p: Float64Array, center: Float64Array, scale: number, f: number, rot: Mat3, out: Float64Array
+  p: Float64Array, center: Float64Array, scale: number, f: number, rot: Mat3, N: number, out: Float64Array
 ): Float64Array {
+  const cx = N / 2, cy = N / 2, cz = N / 2;
+
+  // Translate to cube center
+  const pRel = VEC_A;
+  pRel[0] = p[0]! - cx;
+  pRel[1] = p[1]! - cy;
+  pRel[2] = p[2]! - cz;
+
+  // Rotate
+  const pRot = VEC_B;
+  matVec3(rot, pRel, pRot);
+
+  // Translate back
   const pv = VEC_A;
-  matVec3(rot, p, pv);
+  pv[0] = pRot[0]! + cx;
+  pv[1] = pRot[1]! + cy;
+  pv[2] = pRot[2]! + cz;
+
+  // Project
   const denom = f + pv[2]!;
   out[0] = center[0]! + scale * (pv[0]! * f / denom);
   out[1] = center[1]! - scale * (pv[1]! * f / denom);
@@ -71,27 +84,53 @@ export function project(
 }
 
 // Unproject screen point s to an object-space ray o + t * dir.
-// Inverts the rotation by transposing it.
+// Inverts the rotation and the centering translation.
+// Forward: p_view = R*(p - c) + c, where c = (N/2, N/2, N/2).
+// Inverse: We want ray_obj(t) = o + t*d such that R*(o + t*d - c) + c = eye + t*dir.
+// This yields:
+//   d = R^T * dir
+//   o = R^T * eye + (c - R^T*c)
 export function unproject(
-  s: Float64Array, center: Float64Array, scale: number, f: number, rot: Mat3, o: Float64Array, d: Float64Array
+  s: Float64Array, center: Float64Array, scale: number, f: number, rot: Mat3, N: number, o: Float64Array, d: Float64Array
 ): void {
+  // View-space ray parameters from screen point
   const a = (s[0]! - center[0]!) / (scale * f);
-  const c = (center[1]! - s[1]!) / (scale * f);
+  const c_val = (center[1]! - s[1]!) / (scale * f);
+
   // View-space ray: eye at (0, 0, -f), direction (a, c, 1).
-  const eyeView = VEC_A;
-  const dirView = VEC_B;
+  const eyeView = SCRATCH_EYE;
+  const dirView = SCRATCH_DIR;
   eyeView[0] = 0; eyeView[1] = 0; eyeView[2] = -f;
-  dirView[0] = a; dirView[1] = c; dirView[2] = 1;
-  // Object space = transpose(rot) * view-space.
+  dirView[0] = a; dirView[1] = c_val; dirView[2] = 1;
+
+  // Cube center
+  const cx = N / 2, cy = N / 2, cz = N / 2;
+  const cVec = new Float64Array([cx, cy, cz]);
+
+  // Transpose rotation matrix once
   const rotT = MAT_SCRATCH2;
   transpose3(rot, rotT);
-  matVec3(rotT, eyeView, o);
+
+  // Compute d = R^T * dirView (directly to output)
   matVec3(rotT, dirView, d);
+
+  // Compute RTeye = R^T * eyeView (into VEC_A)
+  const RTeye = VEC_A;
+  matVec3(rotT, eyeView, RTeye);
+
+  // Compute RTc = R^T * cVec (into VEC_B)
+  const RTc = VEC_B;
+  matVec3(rotT, cVec, RTc);
+
+  // o = RTeye + (c - RTc)
+  o[0] = RTeye[0]! + cx - RTc[0]!;
+  o[1] = RTeye[1]! + cy - RTc[1]!;
+  o[2] = RTeye[2]! + cz - RTc[2]!;
 }
 
 // pixels-per-cell so the cube [0, N]^3 fits ~80% of the viewport.
 export function fitScale(N: number, viewportW: number, viewportH: number, f: number): number {
-  const size = roundUpN(N);
+  const size = N;
   const center = new Float64Array([0, 0]);
   const rot = buildRotation(0, 0, 0, MAT_SCRATCH);
   const p = new Float64Array(3);
@@ -102,7 +141,7 @@ export function fitScale(N: number, viewportW: number, viewportH: number, f: num
       p[1] = y * size;
       for (let x = 0; x <= 1; x++) {
         p[0] = x * size;
-        project(p, center, 1, f, rot, VEC_B);
+        project(p, center, 1, f, rot, size, VEC_B);
         const sx = VEC_B[0]!;
         const sy = VEC_B[1]!;
         if (sx < minX) minX = sx;

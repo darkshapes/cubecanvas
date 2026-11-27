@@ -5,7 +5,6 @@ import {
   project,
   unproject,
   fitScale,
-  roundUpN,
   clampFocal,
 } from "../src/projection.ts";
 
@@ -23,6 +22,7 @@ function roundTrip(yaw: number, pitch: number, roll: number) {
     const center = v2(400, 300);
     const scale = 50;
     const f = 48;
+    const N = 16;
     const rot = buildRotation(yaw, pitch, roll);
     const points = [
       v3(0, 0, 0),
@@ -35,8 +35,8 @@ function roundTrip(yaw: number, pitch: number, roll: number) {
     const d = new Float64Array(3);
     for (const p of points) {
       const s = v2(0, 0);
-      project(p, center, scale, f, rot, s);
-      unproject(s, center, scale, f, rot, o, d);
+      project(p, center, scale, f, rot, N, s);
+      unproject(s, center, scale, f, rot, N, o, d);
       const dd = d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!;
       const po0 = p[0]! - o[0]!;
       const po1 = p[1]! - o[1]!;
@@ -51,19 +51,6 @@ function roundTrip(yaw: number, pitch: number, roll: number) {
     }
   };
 }
-
-test("roundUpN: N < 16 becomes 16", () => {
-  strictEqual(roundUpN(1), 16);
-  strictEqual(roundUpN(15), 16);
-  strictEqual(roundUpN(16), 16);
-});
-
-test("roundUpN: N % 16 !== 0 rounds up", () => {
-  strictEqual(roundUpN(17), 32);
-  strictEqual(roundUpN(33), 48);
-  strictEqual(roundUpN(32), 32);
-  strictEqual(roundUpN(48), 48);
-});
 
 test("project/unproject round-trip, identity rotation", roundTrip(0, 0, 0));
 
@@ -97,7 +84,7 @@ test("fitScale: N = 16 and N = 1024 fit within 80% of viewport", () => {
         p[1] = y * N;
         for (let x = 0; x <= 1; x++) {
           p[0] = x * N;
-          project(p, center, scale, f, rot, s);
+          project(p, center, scale, f, rot, N, s);
           const sx = s[0]!;
           const sy = s[1]!;
           if (sx < minX) minX = sx;

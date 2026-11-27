@@ -1,5 +1,5 @@
 import { createLattice } from "./lattice.ts";
-import { buildRotation, project, unproject, fitScale, roundUpN, clampFocal } from "./projection.ts";
+import { buildRotation, project, unproject, fitScale, clampFocal } from "./projection.ts";
 import { buildRay, createPickList, setDepthIndex, resetDepthIndex, getPickedCell } from "./pick.ts";
 import type { PickList } from "./pick.ts";
 import { render } from "./render.ts";
@@ -9,7 +9,7 @@ import { updateDebugOverlay } from "./debug.ts";
 const config = (() => {
   const params = new URLSearchParams(window.location.search);
   return {
-    N: Math.max(16, Math.round(Number(params.get("n")) || 16)),
+    N: Math.max(1, Math.round(Number(params.get("n")) || 16)),
     focal: Math.max(1, Number(params.get("focal")) || 24),
     spin: Math.max(0, Number(params.get("spin")) || 0.15),
     debug: params.has("debug") ? !(params.get("debug")?.startsWith("0") ?? false) : true,
@@ -260,8 +260,7 @@ if (canvas) {
 
 // UI control changes
 nInput.addEventListener("change", () => {
-  let val = Math.max(16, Math.round(Number(nInput.value) || 16));
-  if (val % 16 !== 0) val = roundUpN(val);
+  let val = Math.max(1, Math.round(Number(nInput.value) || 16));
   nInput.value = String(val);
   config.N = val;
   // Rebuild lattice

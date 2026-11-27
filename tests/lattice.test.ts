@@ -2,16 +2,12 @@ import { strictEqual } from "node:assert";
 import { test } from "node:test";
 import { createLattice } from "../src/lattice.ts";
 
-test("N < 16 becomes 16", () => {
-  const lat = createLattice(1);
-  strictEqual(lat.N, 16);
-});
-
-test("N % 16 !== 0 rounds up to next multiple of 16", () => {
-  strictEqual(createLattice(17).N, 32);
-  strictEqual(createLattice(33).N, 48);
+test("N accepts any positive integer (no rounding)", () => {
+  strictEqual(createLattice(1).N, 1);
+  strictEqual(createLattice(15).N, 15);
   strictEqual(createLattice(16).N, 16);
-  strictEqual(createLattice(32).N, 32);
+  strictEqual(createLattice(17).N, 17);
+  strictEqual(createLattice(100).N, 100);
 });
 
 test("index round-trip", () => {

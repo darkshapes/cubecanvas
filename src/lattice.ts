@@ -12,16 +12,9 @@ export interface Lattice {
   enumerateFaces: () => { gx: number; gy: number; gz: number; axis: Axis; side: Side }[];
 }
 
-function roundUpN(n: number): number {
-  let N = n | 0;
-  if (N < 16) N = 16;
-  const rem = N % 16;
-  if (rem !== 0) N += 16 - rem;
-  return N;
-}
-
 export function createLattice(N: number): Lattice {
-  const size = roundUpN(N);
+  let size = N | 0;
+  if (size < 1) size = 1;
   const occupied = new Uint8Array(size * size * size);
 
   function encode(gx: number, gy: number, gz: number): number {
