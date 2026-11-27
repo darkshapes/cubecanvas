@@ -52,6 +52,7 @@ let orbitAngleX = 0, orbitAngleY = 0;
 let isOrbiting = false;
 let orbitStartX = 0, orbitStartY = 0;
 let canOrbit = false;
+let isDragging = false;
 let frames = 0, lastFpsTime = 0, fps = 0;
 
 // Preallocated scratch buffers (reused each frame)
@@ -254,6 +255,7 @@ if (canvas) {
   }, { passive: false });
 
   canvas.addEventListener("pointerdown", (e) => {
+    isDragging = true;
     // Determine if starting outside the projected cube
     if (canvas) {
       const rect = canvas.getBoundingClientRect();
@@ -272,7 +274,7 @@ if (canvas) {
     const dx = e.clientX - orbitStartX;
     const dy = e.clientY - orbitStartY;
     const dist = Math.hypot(dx, dy);
-    if (dist > 3 && canOrbit) {
+    if (isDragging && canOrbit && dist > 3) {
       isOrbiting = true;
       orbitAngleY += dx * 0.005;
       orbitAngleX += dy * 0.005;
@@ -286,6 +288,7 @@ if (canvas) {
   });
 
   canvas.addEventListener("pointerup", () => {
+    isDragging = false;
     isOrbiting = false;
   });
 }
