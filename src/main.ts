@@ -54,6 +54,8 @@ let orbitStartX = 0, orbitStartY = 0;
 let canOrbit = false;
 let isDragging = false;
 let frames = 0, lastFpsTime = 0, fps = 0;
+// Persisted depth index across pick list rebuilds
+let currentDepthIndex = 0;
 
 // Preallocated scratch buffers (reused each frame)
 const rayScratch = { origin: new Float64Array(3), dir: new Float64Array(3) };
@@ -93,7 +95,16 @@ updateRotation();
 // Rebuild pick list when needed (cursor moved, lattice changed, or projection changed)
 function rebuildPickList(): void {
   const ray = buildRay(screenPoint, projectionCenter, scale, f, rotation, rayScratch);
-  pickList = createPickList(ray, lattice.N) as PickList;
+  const newPickList = createPickList(ray, lattice.N) as PickList;
+  // Restore persisted depth index, clamped to new count
+  if (newPickList.count > 0) {
+    newPickList.depthIndex = Math.min(currentDepthIndex, newPickList.count - 1);
+  } else {
+    newPickList.depthIndex = 0;
+  }
+  pickList = newPickList;
+  // Sync state to the new pick list's depth index
+  currentDepthIndex = pickList.depthIndex;
 }
 rebuildPickList();
 
@@ -247,11 +258,12 @@ if (canvas) {
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     if (!pickList || pickList.count === 0) return;
-    if (e.deltaY < 0) {
-      setDepthIndex(pickList, 1);
-    } else if (e.deltaY > 0) {
-      setDepthIndex(pickList, -1);
-    }
+    let delta = 0;
+    if (e.deltaY < 0) delta = 1;    // scroll up = move farther
+    else if (e.deltaY > 0) delta = -1; // scroll down = move nearer
+    // Update persisted depth and current pick list immediately
+    currentDepthIndex = Math.max(0, Math.min(currentDepthIndex + delta, pickList.count - 1));
+    pickList.depthIndex = currentDepthIndex;
   }, { passive: false });
 
   canvas.addEventListener("pointerdown", (e) => {
