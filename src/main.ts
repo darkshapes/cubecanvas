@@ -9,7 +9,7 @@ import { updateDebugOverlay } from "./debug.ts";
 const config = (() => {
   const params = new URLSearchParams(window.location.search);
   return {
-    N: Math.max(1, Math.round(Number(params.get("n")) || 16)),
+    N: Math.max(1, Number(params.get("n")) || 16),
     focal: Math.max(1, Number(params.get("focal")) || 24),
     spin: Math.max(0, Number(params.get("spin")) || 0.15),
     debug: params.has("debug") ? !(params.get("debug")?.startsWith("0") ?? false) : true,
@@ -51,18 +51,21 @@ let cursorX = 0, cursorY = 0;
 let orbitAngleX = 0, orbitAngleY = 0;
 let isOrbiting = false;
 let orbitStartX = 0, orbitStartY = 0;
+let canOrbit = false;
 let frames = 0, lastFpsTime = 0, fps = 0;
 
 // Preallocated scratch buffers (reused each frame)
 const rayScratch = { origin: new Float64Array(3), dir: new Float64Array(3) };
 const screenPoint = new Float64Array(2);
+// Scratch buffers for inside-cube test (reused)
+const insideTestP = new Float64Array(3);
+const insideTestS = new Float64Array(2);
 
 // Compute scale based on current canvas size and lattice.N
 function computeScale(): number {
   if (!canvas) return 0;
-  const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  return fitScale(lattice.N, w * dpr, h * dpr, f);
+  return fitScale(lattice.N, w, h, f);
 }
 
 // Resize handler (recomputes scale and projection center)
@@ -73,8 +76,8 @@ function resize(): void {
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  projectionCenter[0] = (w * dpr) / 2;
-  projectionCenter[1] = (h * dpr) / 2;
+  projectionCenter[0] = w / 2;
+  projectionCenter[1] = h / 2;
   scale = computeScale();
 }
 window.addEventListener("resize", resize);
@@ -92,6 +95,27 @@ function rebuildPickList(): void {
   pickList = createPickList(ray, lattice.N) as PickList;
 }
 rebuildPickList();
+
+// Determine if a screen point (in device pixels) is inside the projected cube's bounding box.
+function isInsideProjectedCube(sx: number, sy: number): boolean {
+  const N = lattice.N;
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  // Project the 8 corners of the cube (all combinations of 0 and N)
+  for (let i = 0; i < 8; i++) {
+    insideTestP[0] = (i & 1) ? N : 0;
+    insideTestP[1] = (i & 2) ? N : 0;
+    insideTestP[2] = (i & 4) ? N : 0;
+    project(insideTestP, projectionCenter, scale, f, rotation, N, insideTestS);
+    const px = insideTestS[0]!;
+    const py = insideTestS[1]!;
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+  }
+  return sx >= minX && sx <= maxX && sy >= minY && sy <= maxY;
+}
 
 // Get placed faces sorted far-to-nearest by depth (descending)
 function getSortedFaces(): { gx: number; gy: number; gz: number; axis: 0|1|2; side: -1|1 }[] {
@@ -153,10 +177,9 @@ function frame(timestamp: number): void {
 
   // Project cursor to screen point (for pick list)
   if (canvas) {
-    const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
-    const sx = (cursorX - rect.left) * dpr;
-    const sy = (cursorY - rect.top) * dpr;
+    const sx = cursorX - rect.left;
+    const sy = cursorY - rect.top;
     screenPoint[0] = sx;
     screenPoint[1] = sy;
     rebuildPickList();
@@ -231,6 +254,15 @@ if (canvas) {
   }, { passive: false });
 
   canvas.addEventListener("pointerdown", (e) => {
+    // Determine if starting outside the projected cube
+    if (canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      canOrbit = !isInsideProjectedCube(sx, sy);
+    } else {
+      canOrbit = false;
+    }
     isOrbiting = false;
     orbitStartX = e.clientX;
     orbitStartY = e.clientY;
@@ -240,7 +272,7 @@ if (canvas) {
     const dx = e.clientX - orbitStartX;
     const dy = e.clientY - orbitStartY;
     const dist = Math.hypot(dx, dy);
-    if (dist > 3) {
+    if (dist > 3 && canOrbit) {
       isOrbiting = true;
       orbitAngleY += dx * 0.005;
       orbitAngleX += dy * 0.005;
@@ -260,7 +292,7 @@ if (canvas) {
 
 // UI control changes
 nInput.addEventListener("change", () => {
-  let val = Math.max(1, Math.round(Number(nInput.value) || 16));
+  let val = Math.max(1, Number(nInput.value) || 16);
   nInput.value = String(val);
   config.N = val;
   // Rebuild lattice

@@ -78,8 +78,11 @@ export function project(
 
   // Project
   const denom = f + pv[2]!;
-  out[0] = center[0]! + scale * (pv[0]! * f / denom);
-  out[1] = center[1]! - scale * (pv[1]! * f / denom);
+  const projX = scale * (pv[0]! * f / denom);
+  const projY = scale * (pv[1]! * f / denom);
+  const offset = scale * cx * f / (f + cx); // cube center's projected offset
+  out[0] = center[0]! + projX - offset;
+  out[1] = center[1]! - projY + offset;
   return out;
 }
 
@@ -94,8 +97,9 @@ export function unproject(
   s: Float64Array, center: Float64Array, scale: number, f: number, rot: Mat3, N: number, o: Float64Array, d: Float64Array
 ): void {
   // View-space ray parameters from screen point
-  const a = (s[0]! - center[0]!) / (scale * f);
-  const c_val = (center[1]! - s[1]!) / (scale * f);
+  const offset = scale * (N / 2) * f / (f + N / 2); // cube center's projected offset (undo the one added in project)
+  const a = (s[0]! - center[0]! + offset) / (scale * f);
+  const c_val = (center[1]! - s[1]! + offset) / (scale * f);
 
   // View-space ray: eye at (0, 0, -f), direction (a, c, 1).
   const eyeView = SCRATCH_EYE;

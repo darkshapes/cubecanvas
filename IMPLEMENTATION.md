@@ -150,10 +150,10 @@ Steps:
 3. Input wiring:
    - `click` toggles the candidate cell; suppress `click` if the pointer moved more than 3 px while down (orbiting never places a cell).
    - `wheel` changes depth index (§R6, Phase 3).
-   - Drag (no modifier) orbits the cube; orbiting must not toggle cells.
+    - Drag (no modifier) orbits the cube, but only if the drag started with the cursor outside the projected cube; orbiting must not toggle cells.
    - Do not warp the hardware cursor; draw a crosshair inside the canvas instead.
-4. `N` config: changeable at runtime by UI control or query parameter (`?n=64`). Changing `N` rounds up to a multiple of 16, discards placed cells, and rebuilds.
-    - Any positive integer N is allowed; no rounding.
+4. `N` config: changeable at runtime by UI control or query parameter (`?n=64`). Changing `N` discards placed cells and rebuilds.
+    - Any positive integer N is allowed; no rounding to multiples of 16.
 5. Expose config through `?param=` on the URL (`n`, `focal`, `spin`, `orbitOnDrag`, `debug`) and the DOM control panel.
 6. No module imports from `main.ts` (main imports the modules, not vice versa).
 7. No allocation inside the frame loop.
