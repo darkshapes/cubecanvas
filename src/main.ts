@@ -449,6 +449,27 @@ debugCheckbox.addEventListener("change", () => {
 });
 
 resetButton.addEventListener("click", () => {
+  // Reset sliders to their default values
+  const defaults = { N: 16, focal: 24, spin: 0.02 };
+
+  nSlider.value = String(defaults.N);
+  nValueDisplay.textContent = String(defaults.N);
+  updateSliderTrackFill(nSlider, defaults.N, 1, 64);
+
+  focalSlider.value = String(defaults.focal);
+  focalValueDisplay.textContent = String(defaults.focal);
+  updateSliderTrackFill(focalSlider, defaults.focal, 1, 64);
+
+  spinSlider.value = String(defaults.spin);
+  spinValueDisplay.textContent = String(defaults.spin);
+  updateSliderTrackFill(spinSlider, defaults.spin, 0, 1);
+
+  // Reset config state
+  config.N = defaults.N;
+  config.focal = defaults.focal;
+  config.spin = defaults.spin;
+
+  // Rebuild state
   lattice = createLattice(config.N);
   f = clampFocal(config.focal, lattice.N);
   scale = computeScale();
