@@ -31,7 +31,7 @@ test("A ray through the lattice centre returns N cells in near-to-far order", ()
   // Ray through the centre of the lattice from outside.
   // Choose a cursor that maps to the centre of the lattice (N/2, N/2, N/2).
   const cursor = v2(400, 300); // centre of screen
-  const ray = buildRay(cursor, center, scale, f, rot);
+  const ray = buildRay(cursor, center, scale, f, rot, N);
   const pick = createPickList(ray, N);
 
   // The ray should intersect roughly N cells along its path through the cube.
@@ -78,7 +78,7 @@ test("A ray along an axis with a zero component returns finite tMax (no NaN)", (
   // Cursor such that the ray direction in object space has a zero x component.
   // For the ray direction: d = (a, c, 1). To have zero x, we need a = 0 => cursor.x = center.x.
   const cursor = v2(center[0]!, 250); // same x as center, different y
-  const ray = buildRay(cursor, center, scale, f, rot);
+  const ray = buildRay(cursor, center, scale, f, rot, N);
   const pick = createPickList(ray, N);
 
   // The pick list should be finite (no NaN in marching).
@@ -100,7 +100,7 @@ test("A ray missing the volume returns an empty pick list", () => {
   // With center (400,300) and scale 50, the projected cube spans x roughly [400, 400+50*N].
   // For N=16, that's [400, 1200]. Cursor x=0 is well outside to the left.
   const cursor = v2(0, 300);
-  const ray = buildRay(cursor, center, scale, f, rot);
+  const ray = buildRay(cursor, center, scale, f, rot, N);
   const pick = createPickList(ray, N);
 
   ok(pick.count === 0, "ray missing the volume should yield empty pick list");
@@ -117,7 +117,7 @@ test("List length never exceeds 3N - 2", () => {
   // For a diagonal ray, the maximum number of cells crossed is 3N-2.
   // We can't guarantee a diagonal will hit exactly that many, but we can check the bound.
   const cursor = v2(400, 300);
-  const ray = buildRay(cursor, center, scale, f, rot);
+  const ray = buildRay(cursor, center, scale, f, rot, N);
   const pick = createPickList(ray, N);
 
   ok(pick.count <= 3 * N - 2, `count ${pick.count} > ${3 * N - 2}`);
@@ -130,7 +130,7 @@ test("Depth index clamps to list bounds", () => {
   const f = 1.5 * N;
   const rot = buildRotation(0, 0, 0);
   const cursor = v2(400, 300);
-  const ray = buildRay(cursor, center, scale, f, rot);
+  const ray = buildRay(cursor, center, scale, f, rot, N);
   const pick = createPickList(ray, N);
 
   // Initially 0
@@ -164,12 +164,12 @@ test("N change rebuilds pick list against new size", () => {
   const f = 1.5 * N1;
   const rot = buildRotation(0, 0, 0);
   const cursor = v2(400, 300);
-  const ray = buildRay(cursor, center, scale, f, rot);
+  const ray = buildRay(cursor, center, scale, f, rot, N1);
   const pick1 = createPickList(ray, N1);
 
   // Now change N (simulate a new lattice size)
   const f2 = 1.5 * N2;
-  const ray2 = buildRay(cursor, center, scale, f2, rot);
+  const ray2 = buildRay(cursor, center, scale, f2, rot, N2);
   const pick2 = createPickList(ray2, N2);
 
   // Both should be valid, non-negative counts

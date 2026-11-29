@@ -2,7 +2,7 @@ import { createLattice } from "./lattice.ts";
 import { buildRotation, project, unproject, fitScale, clampFocal } from "./projection.ts";
 import { buildRay, createPickList, setDepthIndex, resetDepthIndex, getPickedCell } from "./pick.ts";
 import type { PickList } from "./pick.ts";
-import { render } from "./render.ts";
+import { render, isPointInNearPolygon } from "./render.ts";
 import { updateDebugOverlay } from "./debug.ts";
 
 // Configuration state (from UI or query params)
@@ -76,9 +76,15 @@ function resize(): void {
   if (!canvas || !ctx) return;
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
+  // Use CSS pixel dimensions for both canvas and context to keep coordinate system consistent
+  // DPR scaling is applied only to the internal buffer for resolution, not to the coordinate space
   canvas.width = w * dpr;
   canvas.height = h * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Reset transform so that drawing coordinates are interpreted as CSS pixels
+  // (the canvas coordinate space is effectively CSS-relative due to CSS sizing)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.scale(dpr, dpr);
+  // Projection center in CSS pixels (matches e.clientX, rect.left, etc.)
   projectionCenter[0] = w / 2;
   projectionCenter[1] = h / 2;
   scale = computeScale();
@@ -94,7 +100,7 @@ updateRotation();
 
 // Rebuild pick list when needed (cursor moved, lattice changed, or projection changed)
 function rebuildPickList(): void {
-  const ray = buildRay(screenPoint, projectionCenter, scale, f, rotation, rayScratch);
+  const ray = buildRay(screenPoint, projectionCenter, scale, f, rotation, lattice.N, rayScratch);
   const newPickList = createPickList(ray, lattice.N) as PickList;
   // Restore persisted depth index, clamped to new count
   if (newPickList.count > 0) {
@@ -106,30 +112,13 @@ function rebuildPickList(): void {
   // Sync state to the new pick list's depth index
   currentDepthIndex = pickList.depthIndex;
 }
-rebuildPickList();
 
-// Determine if a screen point (in device pixels) is inside the projected cube's bounding box.
+// Determine if a screen point (in CSS pixels) is inside the rendered cube face.
+// Uses the 4 near-corner screen positions computed during render.
 function isInsideProjectedCube(sx: number, sy: number): boolean {
-  const N = lattice.N;
-  let minX = Infinity, maxX = -Infinity;
-  let minY = Infinity, maxY = -Infinity;
-  // Project the 8 corners of the cube (all combinations of 0 and N)
-  for (let i = 0; i < 8; i++) {
-    insideTestP[0] = (i & 1) ? N : 0;
-    insideTestP[1] = (i & 2) ? N : 0;
-    insideTestP[2] = (i & 4) ? N : 0;
-    project(insideTestP, projectionCenter, scale, f, rotation, N, insideTestS);
-    const px = insideTestS[0]!;
-    const py = insideTestS[1]!;
-    if (px < minX) minX = px;
-    if (px > maxX) maxX = px;
-    if (py < minY) minY = py;
-    if (py > maxY) maxY = py;
-  }
-  return sx >= minX && sx <= maxX && sy >= minY && sy <= maxY;
+  return isPointInNearPolygon(sx, sy);
 }
 
-// Get placed faces sorted far-to-nearest by depth (descending)
 function getSortedFaces(): { gx: number; gy: number; gz: number; axis: 0|1|2; side: -1|1 }[] {
   const faces = lattice.enumerateFaces();
   // Sort far-to-nearest by face center depth along view axis
@@ -180,7 +169,7 @@ function frame(timestamp: number): void {
 
   // Clear canvas
   if (ctx && canvas) {
-    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
   // Update rotation from spin (rad/s)

@@ -42,11 +42,27 @@ const candidateFaces: { axis: 0|1|2; side: -1|1; shared: boolean; depth: number 
   }
   return arr;
 })();
+
+let nearCornerCount = 0;
+// Screen-space positions of the 4 near-facing corners (updated each frame)
+/** Point-in-polygon using ray casting (even-odd rule). */
+export function isPointInNearPolygon(sx: number, sy: number): boolean {
+  let inside = false;
+  for (let i = 0, j = nearCornerCount - 1; i < nearCornerCount; j = i++) {
+    const xi = nearCornerScreenCoords[i * 2]!, yi = nearCornerScreenCoords[i * 2 + 1]!;
+    const xj = nearCornerScreenCoords[j * 2]!, yj = nearCornerScreenCoords[j * 2 + 1]!;
+    if (((yi > sy) !== (yj > sy)) && (sx < (xj - xi) * (sy - yi) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
 let min4Buffer: [number, number, number, number] = [Infinity, Infinity, Infinity, Infinity];
 const farEdgeIndices = new Int16Array(12);
 const nearEdgeIndices = new Int16Array(12);
 let farEdgeCount = 0;
 let nearEdgeCount = 0;
+const nearCornerScreenCoords = new Float64Array(8); // [sx0,sy0, sx1,sy1, sx2,sy2, sx3,sy3]
 
 /**
  * Render the cube and interactive overlays.
@@ -252,8 +268,37 @@ export function render(state: {
     ctx.fill();
   }
 
-  // 3. Draw near shell edges in one path
   if (nearEdgeCount > 0) {
+    // Collect unique near-corner screen positions from near edges
+    nearCornerCount = 0;
+    for (let i = 0; i < nearEdgeCount; i++) {
+      const e = nearEdgeIndices[i]!;
+      const pair = EDGE_PAIRS[e]!;
+      const i1 = pair[0]!, i2 = pair[1]!;
+      const x1 = cornerCoords[i1*3+0]!, y1 = cornerCoords[i1*3+1]!, z1 = cornerCoords[i1*3+2]!;
+      const x2 = cornerCoords[i2*3+0]!, y2 = cornerCoords[i2*3+1]!, z2 = cornerCoords[i2*3+2]!;
+      const p1 = projectPoint(x1, y1, z1);
+      const sx1 = p1[0]!, sy1 = p1[1]!;
+      const p2 = projectPoint(x2, y2, z2);
+      const sx2 = p2[0]!, sy2 = p2[1]!;
+      // Add sx1,sy1 if not already present (simple linear search, 4 is small)
+      let has1 = false, has2 = false;
+      outer: for (let k = 0; k < nearCornerCount; k++) {
+        if (nearCornerScreenCoords[k*2] === sx1 && nearCornerScreenCoords[k*2+1] === sy1) { has1 = true; }
+        if (nearCornerScreenCoords[k*2] === sx2 && nearCornerScreenCoords[k*2+1] === sy2) { has2 = true; }
+      // k loop body ends, closing brace after the two if blocks
+      if (!has1 && nearCornerCount < 4) {
+        nearCornerScreenCoords[nearCornerCount*2] = sx1;
+        nearCornerScreenCoords[nearCornerCount*2+1] = sy1;
+        nearCornerCount++;
+      }
+      if (!has2 && nearCornerCount < 4) {
+        nearCornerScreenCoords[nearCornerCount*2] = sx2;
+        nearCornerScreenCoords[nearCornerCount*2+1] = sy2;
+        nearCornerCount++;
+      }
+    }
+    }
     ctx.beginPath();
     for (let i = 0; i < nearEdgeCount; i++) {
       const e = nearEdgeIndices[i]!;
@@ -271,6 +316,9 @@ export function render(state: {
     ctx.strokeStyle = "rgba(255,255,255,1)";
     ctx.lineWidth = 1;
     ctx.stroke();
+  } else {
+    // No near edges — reset corner count so hit test returns false
+    nearCornerCount = 0;
   }
 
   // 4. Guidelines + ghost preview (only if there is a candidate cell)
@@ -389,4 +437,5 @@ export function render(state: {
     }
     ctx.stroke();
   }
+
 }

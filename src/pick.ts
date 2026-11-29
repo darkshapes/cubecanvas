@@ -85,14 +85,17 @@ function computeEntry(ray: Ray, N: number): { point: Float64Array; cell: [number
   return { point, cell: [gx, gy, gz] };
 }
 
-// Build an object-space ray from the camera (0,0,-f) through the cursor.
-// Inverts rotation by transposing it.
+// Build an object-space ray from the camera through the cursor.
+// The camera is positioned at cube center (N/2, N/2, N/2) offset by -f along the view axis.
+// Uses the transpose of the rotation matrix to invert the rotation.
+// This ensures the ray passes through the cube center when the cursor is at screen center.
 function buildRayImpl(
   cursorScreen: Float64Array,
   center: Float64Array,
   scale: number,
   f: number,
   rotation: Float64Array,
+  N: number,
   outOrigin: Float64Array,
   outDir: Float64Array
 ): void {
@@ -100,12 +103,18 @@ function buildRayImpl(
   const r00 = r[0]!, r01 = r[1]!, r02 = r[2]!;
   const r10 = r[3]!, r11 = r[4]!, r12 = r[5]!;
   const r20 = r[6]!, r21 = r[7]!, r22 = r[8]!;
+
+  // Cursor offset from screen center in normalized view-space coordinates
   const a = (cursorScreen[0]! - center[0]!) / (scale * f);
   const c = (center[1]! - cursorScreen[1]!) / (scale * f);
-  // Camera at (0,0,-f) in view space.
-  outOrigin[0] = r00 * 0 + r10 * 0 + r20 * (-f);
-  outOrigin[1] = r01 * 0 + r11 * 0 + r21 * (-f);
-  outOrigin[2] = r02 * 0 + r12 * 0 + r22 * (-f);
+
+  // Camera position: cube center + R^T * (0, 0, -f)
+  const cx = N / 2, cy = N / 2, cz = N / 2;
+  outOrigin[0] = r20 * (-f) + cx;
+  outOrigin[1] = r21 * (-f) + cy;
+  outOrigin[2] = r22 * (-f) + cz;
+
+  // Ray direction: R^T * (a, c, 1) (transform view-space direction to object space)
   outDir[0] = r00 * a + r10 * c + r20 * 1;
   outDir[1] = r01 * a + r11 * c + r21 * 1;
   outDir[2] = r02 * a + r12 * c + r22 * 1;
@@ -117,9 +126,10 @@ export function buildRay(
   scale: number,
   f: number,
   rotation: Float64Array,
+  N: number,
   out: { origin: Float64Array; dir: Float64Array } = { origin: SCRATCH_RAY_ORIGIN, dir: SCRATCH_RAY_DIR }
 ): Ray {
-  buildRayImpl(cursorScreen, center, scale, f, rotation, out.origin, out.dir);
+  buildRayImpl(cursorScreen, center, scale, f, rotation, N, out.origin, out.dir);
   return out as Ray;
 }
 
