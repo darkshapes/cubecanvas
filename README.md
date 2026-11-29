@@ -29,4 +29,10 @@ Your browser should then open automatically to `http://localhost:5173`.
 - The cube rotates slowly around the central axis at the rate specified at the third dropdown in the top left menu.
 - Clicking outside of the main cube (where the preview disappears) allows mouse rotation of the cube.
 
+### Disclosure
+
+Code assisted using :<br>
+[exdysa/MiniMax-M2.7-REAP-139B-A10B-GGUF](https://hf.co/exdysa/MiniMax-M2.7-REAP-139B-A10B-GGUF)<br>
+[exdysa/Step-3.5-Flash-REAP-121B-A11B-GGUF-MXFP4](https://hf.co/exdysa/Step-3.5-Flash-REAP-121B-A11B-GGUF-MXFP4)<br>
+
 [<img src="https://img.shields.io/badge/me-__?logo=kofi&logoColor=white&logoSize=auto&label=feed&labelColor=maroon&color=grey&link=https%3A%2F%2Fko-fi.com%2Fexdysa">](https://ko-fi.com/exdysa)<br>
