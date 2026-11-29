@@ -277,8 +277,8 @@ if (canvas) {
     const dist = Math.hypot(dx, dy);
     if (isDragging && canOrbit && dist > 3) {
       isOrbiting = true;
-      orbitAngleY += dx * 0.005;
-      orbitAngleX += dy * 0.005;
+      orbitAngleY += dx * 0.00002; // Orbit Sensitivities
+      orbitAngleX += dy * 0.00002;
       yaw = orbitAngleY;
       pitch = orbitAngleX;
       roll = 0;
