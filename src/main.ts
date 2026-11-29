@@ -11,7 +11,7 @@ const config = (() => {
   return {
     N: Math.max(1, Number(params.get("n")) || 16),
     focal: Math.max(1, Number(params.get("focal")) || 24),
-    spin: Math.max(0, Number(params.get("spin")) || 0.15),
+    spin: Math.max(0, Number(params.get("spin")) || 0.02),
     debug: params.has("debug") ? !(params.get("debug")?.startsWith("0") ?? false) : true,
     orbitOnDrag: !params.has("orbitOnDrag") || !(params.get("orbitOnDrag")?.startsWith("0") ?? false),
   };
