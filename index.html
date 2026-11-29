@@ -11,12 +11,12 @@
     left: -10ch;
     z-index: 10;
     display: inline-flex;
-    gap: 4px;
+    gap: .5ch;
     align-items: center;
     background: transparent;
-    padding: 6px 10px;
-    margin: 2;
-    border-radius: 6px;
+    padding: 4ch 0ch;
+    margin: 2ch -6ch;
+    border-radius: .5ch;
     color: #e5e5ea;
     font-size: 12px;
     line-height: 1.4;
@@ -26,7 +26,7 @@
     width: 40ch;
     height: 5ch;
    }
-  #panel button, #panel input[type="checkbox"] { cursor: pointer; }
+  #panel button, #panel input[type="checkbox"] { cursor: pointer;}
   /* Vertical Slider Component */
   .vertical-slider-container {
     position: flex;
@@ -62,15 +62,16 @@
   .slider-value-bubble {
     position: relative;
     width: 4ch;
-    top: -10ch;
-    right: 0ch;
+    top: -7ch;
+    right: 2ch;
     background: transparent;
     color: #5D5D5D;
-    font-family: Impact, sans-serif;
+    font-family: monospace, sans-serif, sans-serif;
     font-size: 14px;
     padding: 2px 6px;
     border-radius: 4px;
     /* min-width: 24px; */
+    transform: rotate(90deg);
     text-align: center;
     cursor: text;
     opacity: 1;
@@ -110,9 +111,9 @@
     <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="focal-value-display">24</div>
     <input type="range" class="vertical-slider" id="spin" min="0" max="1" step="0.01" value="0.15">
     <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="spin-value-display">0.15</div>
-  </div>
   <label><input type="checkbox" id="debug" checked> debug</label>
   <button id="reset">reset</button>
+  </div>
 </div>
 <div id="crosshair"></div>
 <script type="module" src="/src/main.ts"></script>
