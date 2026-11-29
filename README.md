@@ -23,11 +23,14 @@ Your browser should then open automatically to `http://localhost:5173`.
 
 ### Operation
 
-- The center of the screen is the main cube. This cube is composed of many inner cubes, the number of which is determined by the first dropdown in the top left menu.
+- At the center of the screen is the main cube. The top left shows dropdown menus, the top right shows statistic information.
+- The main cube is composed of many inner cubes.
 - Hovering the cursor over the main cube previews inner cube selection.
 - Clicking while hovering over the main cube selects an inner cube.
-- The cube rotates slowly around the central axis at the rate specified at the third dropdown in the top left menu.
-- Clicking outside of the main cube (where the preview disappears) allows mouse rotation of the cube.
+- Clicking outside of the main cube (the area where the preview disappears) allows mouse rotation of the main cube.
+- The first dropdown in the top left menu determines the number of inner cubes. The systems supports up to 32 divisions (32768 inner cubes)
+- The second dropdown in the top left menu changes the field of view (ie: narrow or wide viewing angles).
+- The third dropdown in the top left menu changes the rate the idle cube rotates around the central axis.
 
 ### Disclosure
 
