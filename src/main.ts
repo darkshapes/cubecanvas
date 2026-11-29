@@ -183,7 +183,9 @@ function frame(timestamp: number): void {
     const sy = cursorY - rect.top;
     screenPoint[0] = sx;
     screenPoint[1] = sy;
-    rebuildPickList();
+    if (!isOrbiting) {
+      rebuildPickList();
+    }
   }
 
   // Get placed faces (already sorted in render, but we also need for face count)
@@ -246,7 +248,7 @@ if (canvas) {
 
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    if (!pickList || pickList.count === 0) return;
+    if (isOrbiting || !pickList || pickList.count === 0) return;
     let delta = 0;
     if (e.deltaY < 0) delta = 1;    // scroll up = move farther
     else if (e.deltaY > 0) delta = -1; // scroll down = move nearer
@@ -277,8 +279,8 @@ if (canvas) {
     const dist = Math.hypot(dx, dy);
     if (isDragging && canOrbit && dist > 3) {
       isOrbiting = true;
-      orbitAngleY += dx * 0.00002; // Orbit Sensitivities
-      orbitAngleX += dy * 0.00002;
+      orbitAngleY -= dx * 0.00002;
+      orbitAngleX -= dy * 0.00002;
       yaw = orbitAngleY;
       pitch = orbitAngleX;
       roll = 0;
