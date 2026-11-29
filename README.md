@@ -1,3 +1,12 @@
+---
+language:
+  - en
+library_name: cubecanvas
+license_name: MPL-2.0 + Commons Clause 1.0
+---
+
+![a white wireframe cube floats over a black background. inside the cube are several solid white cubes and a crosshair on a translucent cube.](Screenshot.png?raw=true)
+
 ## cubecanvas <br>
 
 cubecanvas is a visual interface for machine-learning systems. It is a 3d widget guiding precise observations and alterations of ml-related systems by reducing dimensionality to a human comprehensible spatial representation of nested cubes.

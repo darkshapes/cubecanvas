@@ -22,7 +22,7 @@ const canvas = document.getElementById("cube") as HTMLCanvasElement | null;
 const ctx = canvas?.getContext("2d") ?? null;
 const crosshair = document.getElementById("crosshair") as HTMLDivElement;
 const overlay = document.createElement("div") as HTMLDivElement;
-overlay.style.cssText = "position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.6);color:#0f0;padding:4px 6px;font:10px monospace;pointer-events:none;user-select:none;";
+overlay.style.cssText = "position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.6);color:#A73325;padding:4px 6px;font:10px monospace;pointer-events:none;user-select:none;";
 overlay.hidden = !config.debug;
 document.body.appendChild(overlay);
 
