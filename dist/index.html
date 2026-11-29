@@ -1,16 +1,35 @@
 <!DOCTYPE html>
 <html lang="en">
-<script type="module" crossorigin src="/assets/index-BJq2A-nM.js"></script>
+<script type="module" crossorigin src="/assets/index-BbMogUOR.js"></script>
 
 <meta charset="utf-8">
 <title>CubeCanvas</title>
-<style>html,body{background:#0b0b0f;height:100%;margin:0;font-family:ui-sans-serif,system-ui,sans-serif;overflow:hidden}canvas{width:100vw;height:100vh;display:block}#panel{z-index:10;color:#e5e5ea;background:#141419bf;border-radius:6px;align-items:center;gap:8px;padding:6px 10px;font-size:12px;line-height:1.4;display:inline-flex;position:absolute;top:10px;left:10px}#panel label{white-space:nowrap;align-items:center;gap:4px;display:flex}#panel input[type=number],#panel input[type=range]{width:6ch}#panel button,#panel input[type=checkbox]{cursor:pointer}#crosshair{pointer-events:none;-webkit-user-select:none;user-select:none;border:2px solid #fff9;border-radius:50%;width:14px;height:14px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}</style>
+<style>html,body{background:#0b0b0f;height:100%;margin:0;font-family:ui-sans-serif,system-ui,sans-serif;overflow:hidden}canvas{width:100vw;height:100vh;display:block}#panel{z-index:10;color:#e5e5ea;background:#141419bf;border-radius:6px;flex-direction:column;justify-content:space-around;align-items:center;gap:10px;padding:10px;font-size:12px;line-height:1.4;display:flex;position:absolute;top:10px;left:10px}#panel label{white-space:nowrap;align-items:center;gap:4px;display:flex}#panel input[type=number],#panel input[type=range]{width:60ch;margin:0;padding:0}#panel button,#panel input[type=checkbox]{cursor:pointer}.slider-row{flex-direction:row;justify-content:flex-start;align-items:stretch;width:40ch;display:flex}.slider-track-wrapper{flex-direction:column;justify-content:center;align-items:center;width:40ch;height:40ch;display:flex;position:relative;transform:rotate(-90deg)}.vertical-slider{appearance:none;cursor:pointer;background:#fff;outline:none;width:40ch;height:.66ch}.vertical-slider::-webkit-slider-runnable-track{background:#fff;border-radius:3px;height:.66ch}.vertical-slider::-webkit-slider-thumb{appearance:none;cursor:pointer;background:#e5e5ea;border-radius:3px;width:12px;height:30px}.slider-label{color:#5d5d5d;text-align:center;cursor:text;-webkit-user-select:auto;user-select:auto;margin-top:-7px;margin-left:-12px;font-family:Impact,sans-serif;font-size:14px;position:absolute;top:50%;left:50%;transform:rotate(90deg)}#crosshair{pointer-events:none;-webkit-user-select:none;user-select:none;border:2px solid #fff9;border-radius:50%;width:14px;height:14px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}</style>
 <canvas id="cube"></canvas>
 <div id="panel">
-  <label>N <input type="number" id="n" min="1" step="1" value="16"></label>
-  <label>focal <input type="number" id="focal" step="1" value="24"></label>
-  <label>spin <input type="number" id="spin" step="0.01" value="0.15"></label>
+  <div class="slider-row" id="n-row">
+    <div class="slider-track-wrapper">
+      <input type="range" class="vertical-slider" id="n" min="1" max="64" step="1" value="16">
+      <span class="slider-label" id="n-value-display">16</span>
+    </div>
+  </div>
+
+  <div class="slider-row" id="focal-row">
+    <div class="slider-track-wrapper">
+      <input type="range" class="vertical-slider" id="focal" min="1" max="64" step="1" value="24">
+      <span class="slider-label" id="focal-value-display">24</span>
+    </div>
+  </div>
+
+  <div class="slider-row" id="spin-row">
+    <div class="slider-track-wrapper">
+      <input type="range" class="vertical-slider" id="spin" min="0" max="1" step="0.01" value="0.15">
+      <span class="slider-label" id="spin-value-display">0.15</span>
+    </div>
+  </div>
+
   <label><input type="checkbox" id="debug" checked> debug</label>
   <button id="reset">reset</button>
 </div>
 <div id="crosshair"></div>
+</html>

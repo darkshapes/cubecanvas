@@ -28,9 +28,11 @@ document.body.appendChild(overlay);
 
 // UI controls
 const nSlider = document.getElementById("n") as HTMLInputElement;
-const nValueDisplay = document.getElementById("n-value-display") as HTMLDivElement;
-const focalInput = document.getElementById("focal") as HTMLInputElement;
-const spinInput = document.getElementById("spin") as HTMLInputElement;
+const nValueDisplay = document.getElementById("n-value-display") as HTMLSpanElement;
+const focalSlider = document.getElementById("focal") as HTMLInputElement;
+const focalValueDisplay = document.getElementById("focal-value-display") as HTMLSpanElement;
+const spinSlider = document.getElementById("spin") as HTMLInputElement;
+const spinValueDisplay = document.getElementById("spin-value-display") as HTMLSpanElement;
 const debugCheckbox = document.getElementById("debug") as HTMLInputElement;
 const resetButton = document.getElementById("reset") as HTMLButtonElement;
 
@@ -38,8 +40,12 @@ const resetButton = document.getElementById("reset") as HTMLButtonElement;
 nSlider.value = String(config.N);
 nValueDisplay.textContent = String(config.N);
 updateSliderTrackFill(nSlider, config.N, 1, 64);
-focalInput.value = String(config.focal);
-spinInput.value = String(config.spin);
+focalSlider.value = String(config.focal);
+focalValueDisplay.textContent = String(config.focal);
+updateSliderTrackFill(focalSlider, config.focal, 1, 64);
+spinSlider.value = String(config.spin);
+spinValueDisplay.textContent = String(config.spin);
+updateSliderTrackFill(spinSlider, config.spin, 0, 1);
 debugCheckbox.checked = config.debug;
 
 // Application state
@@ -351,19 +357,90 @@ nValueDisplay.addEventListener("input", () => {
   updateSliderTrackFill(nSlider, Number(val) || config.N, 1, 64);
 });
 
-focalInput.addEventListener("change", () => {
-  const val = Math.max(1, Number(focalInput.value) || 24);
-  focalInput.value = String(val);
+// Handle focal slider changes
+focalSlider.addEventListener("input", () => {
+  const val = Math.max(1, Math.min(64, Number(focalSlider.value) || config.focal));
+  focalSlider.value = String(val);
+  focalValueDisplay.textContent = String(val);
+  updateSliderTrackFill(focalSlider, val, 1, 64);
+});
+
+focalSlider.addEventListener("change", () => {
+  const val = Math.max(1, Number(focalSlider.value) || config.focal);
   config.focal = val;
+  focalValueDisplay.textContent = String(val);
+  updateSliderTrackFill(focalSlider, val, 1, 64);
   f = clampFocal(val, lattice.N);
   scale = computeScale();
   rebuildPickList();
 });
 
-spinInput.addEventListener("change", () => {
-  const val = Math.max(0, Number(spinInput.value) || 0.15);
-  spinInput.value = String(val);
+focalValueDisplay.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === "Escape") {
+    e.preventDefault();
+    (e.target as HTMLElement).blur();
+  }
+});
+
+focalValueDisplay.addEventListener("blur", () => {
+  let val = Math.max(1, Math.min(64, Number(focalValueDisplay.textContent) || config.focal));
+  config.focal = val;
+  focalSlider.value = String(val);
+  focalValueDisplay.textContent = String(val);
+  f = clampFocal(val, lattice.N);
+  scale = computeScale();
+  rebuildPickList();
+});
+
+focalValueDisplay.addEventListener("focus", (e) => {
+  (e.target as HTMLElement).select();
+});
+
+focalValueDisplay.addEventListener("input", () => {
+  const val = Math.max(1, Math.min(64, Number(focalValueDisplay.textContent) || config.focal));
+  focalSlider.value = String(val);
+  focalValueDisplay.textContent = String(val);
+  updateSliderTrackFill(focalSlider, Number(val) || config.focal, 1, 64);
+});
+
+// Handle spin slider changes
+spinSlider.addEventListener("input", () => {
+  const val = Math.max(0, Math.min(1, Number(spinSlider.value) || config.spin));
+  spinSlider.value = String(val);
+  spinValueDisplay.textContent = String(val);
+  updateSliderTrackFill(spinSlider, val, 0, 1);
+});
+
+spinSlider.addEventListener("change", () => {
+  const val = Math.max(0, Number(spinSlider.value) || config.spin);
   config.spin = val;
+  spinValueDisplay.textContent = String(val);
+  updateSliderTrackFill(spinSlider, val, 0, 1);
+});
+
+spinValueDisplay.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === "Escape") {
+    e.preventDefault();
+    (e.target as HTMLElement).blur();
+  }
+});
+
+spinValueDisplay.addEventListener("blur", () => {
+  let val = Math.max(0, Math.min(1, Number(spinValueDisplay.textContent) || config.spin));
+  config.spin = val;
+  spinSlider.value = String(val);
+  spinValueDisplay.textContent = String(val);
+});
+
+spinValueDisplay.addEventListener("focus", (e) => {
+  (e.target as HTMLElement).select();
+});
+
+spinValueDisplay.addEventListener("input", () => {
+  const val = Math.max(0, Math.min(1, Number(spinValueDisplay.textContent) || config.spin));
+  spinSlider.value = String(val);
+  spinValueDisplay.textContent = String(val);
+  updateSliderTrackFill(spinSlider, Number(val) || config.spin, 0, 1);
 });
 
 debugCheckbox.addEventListener("change", () => {
@@ -392,11 +469,32 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-// Start animation loop
+// Position label at the current slider value along its track
+function updateSliderLabelPosition(slider: HTMLInputElement, label: HTMLElement): void {
+  const min = Number(slider.min);
+  const max = Number(slider.max);
+  const val = Number(slider.value);
+  const percentage = ((val - min) / (max - min)) * 100;
+  // Calculate the pixel position within the track
+  const trackWidth = slider.clientWidth; // after rotation, this is the height
+  const thumbOffset = (percentage / 100) * trackWidth;
+  // Position label centered on thumb, then translate back to align with original axis
+  // After -90deg rotation, X becomes Y, so we use `top` to position vertically
+  const labelTop = thumbOffset - label.clientWidth / 2;
+  label.style.top = `${labelTop}px`;
+}
+
 // Update the track fill gradient based on current value
 function updateSliderTrackFill(slider: HTMLInputElement, value: number, min: number, max: number): void {
   const percentage = ((value - min) / (max - min)) * 100;
   slider.style.setProperty("--track-fill", `${percentage}%`);
+  // Also update the label position
+  const labelId = slider.id + "-display";
+  const label = document.getElementById(labelId);
+  if (label) {
+    updateSliderLabelPosition(slider, label);
+  }
 }
+
 
 requestAnimationFrame(frame);

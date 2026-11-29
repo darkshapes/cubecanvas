@@ -7,29 +7,34 @@
   canvas { display: block; width: 100vw; height: 100vh; }
   #panel {
     position: absolute;
-    top: 10px;
-    left: 10px;
+    top: 9ch;
+    left: -10ch;
     z-index: 10;
     display: inline-flex;
-    gap: 8px;
+    gap: 4px;
     align-items: center;
-    background: rgba(20, 20, 25, 0.75);
+    background: transparent;
     padding: 6px 10px;
+    margin: 2;
     border-radius: 6px;
     color: #e5e5ea;
     font-size: 12px;
     line-height: 1.4;
   }
   #panel label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-  #panel input[type="number"], #panel input[type="range"] { width: 40ch; height: 2%;  }
+  #panel input[type="number"], #panel input[type="range"] {
+    width: 40ch;
+    height: 5ch;
+   }
   #panel button, #panel input[type="checkbox"] { cursor: pointer; }
   /* Vertical Slider Component */
   .vertical-slider-container {
-    position: relative;
-    display: inline-flex;
+    position: flex;
     align-items: center;
-    height: 60ch;
-    margin: 4px 0;
+    transform: rotate(-90deg);
+    width: 50ch;
+    height: 10ch;
+    margin: 2ch 2ch;
     overflow: visible;
 
   }
@@ -37,15 +42,13 @@
     -webkit-appearance: none;
     appearance: none;
     background: transparent;
-    transform: rotate(-90deg);
-    transform-origin: center;
     outline: none;
     cursor: pointer;
   }
   .vertical-slider::-webkit-slider-runnable-track {
     background: white;
     height: 0.66ch;
-    width: 30ch;
+    /* width: 0ch; */
   }
   .vertical-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -57,16 +60,17 @@
     cursor: pointer;
   }
   .slider-value-bubble {
-    position: absolute;
-    right: 12ch;
-    bottom: 10ch;
+    position: relative;
+    width: 4ch;
+    top: -10ch;
+    right: 0ch;
     background: transparent;
     color: #5D5D5D;
     font-family: Impact, sans-serif;
     font-size: 14px;
     padding: 2px 6px;
     border-radius: 4px;
-    min-width: 24px;
+    /* min-width: 24px; */
     text-align: center;
     cursor: text;
     opacity: 1;
@@ -99,14 +103,16 @@
 </style>
 <canvas id="cube"></canvas>
 <div id="panel">
-   <div class="vertical-slider-container" title="N (grid size)">
-     <input type="range" class="vertical-slider" id="n" min="1" max="64" step="1" value="16">
-     <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="n-value-display">16</div>
-   </div>
-   <label>focal <input type="number" id="focal" step="1" value="24"></label>
-   <label>spin <input type="number" id="spin" step="0.01" value="0.15"></label>
-   <label><input type="checkbox" id="debug" checked> debug</label>
-   <button id="reset">reset</button>
+  <div class="vertical-slider-container" title="N (grid size)">
+    <input type="range" class="vertical-slider" id="n" min="1" max="64" step="1" value="16">
+    <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="n-value-display">16</div>
+    <input type="range" class="vertical-slider" id="focal" min="1" max="64" step="1" value="24">
+    <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="focal-value-display">24</div>
+    <input type="range" class="vertical-slider" id="spin" min="0" max="1" step="0.01" value="0.15">
+    <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="spin-value-display">0.15</div>
+  </div>
+  <label><input type="checkbox" id="debug" checked> debug</label>
+  <button id="reset">reset</button>
 </div>
 <div id="crosshair"></div>
 <script type="module" src="/src/main.ts"></script>
