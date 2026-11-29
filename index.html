@@ -21,8 +21,71 @@
     line-height: 1.4;
   }
   #panel label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-  #panel input[type="number"], #panel input[type="range"] { width: 6ch; }
+  #panel input[type="number"], #panel input[type="range"] { width: 40ch;  }
   #panel button, #panel input[type="checkbox"] { cursor: pointer; }
+  /* Vertical Slider Component */
+  .vertical-slider-container {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 400px;
+    margin: 4px 0;
+    overflow: visible;
+
+  }
+  .vertical-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    transform: rotate(-90deg);
+    transform-origin: center;
+    outline: none;
+    cursor: pointer;
+  }
+  .vertical-slider::-webkit-slider-runnable-track {
+    background: white;
+    height: 5px;
+  }
+  .vertical-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 30px;
+    height: 12px;
+    border-radius: 3px;
+    background: #e5e5ea;
+    cursor: pointer;
+  }
+  .slider-value-bubble {
+    position: absolute;
+    right: -25px;
+    bottom: -25px;
+    background: transparent;
+    color: #5D5D5D;
+    font-family: Impact, sans-serif;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    min-width: 24px;
+    text-align: center;
+    cursor: text;
+    opacity: 1;
+    transition: opacity 0.2s ease;
+    pointer-events: auto;
+    user-select: auto;
+  }
+  .slider-value-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    background: transparent;
+    font-family: Impact, sans-serif;
+    font-size: 14px;
+    color: #5D5D5D;
+    text-align: center;
+    outline: none;
+    padding: 0;
+    margin: 0;
+  }
   #crosshair {
     position: absolute;
     top: 50%; left: 50%;
@@ -36,11 +99,15 @@
 </style>
 <canvas id="cube"></canvas>
 <div id="panel">
-  <label>N <input type="number" id="n" min="1" step="1" value="16"></label>
-  <label>focal <input type="number" id="focal" step="1" value="24"></label>
-  <label>spin <input type="number" id="spin" step="0.01" value="0.15"></label>
-  <label><input type="checkbox" id="debug" checked> debug</label>
-  <button id="reset">reset</button>
+   <div class="vertical-slider-container" title="N (grid size)">
+     <input type="range" class="vertical-slider" id="n" min="1" max="64" step="1" value="16">
+     <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="n-value-display">16</div>
+   </div>
+   <label>focal <input type="number" id="focal" step="1" value="24"></label>
+   <label>spin <input type="number" id="spin" step="0.01" value="0.15"></label>
+   <label><input type="checkbox" id="debug" checked> debug</label>
+   <button id="reset">reset</button>
 </div>
 <div id="crosshair"></div>
 <script type="module" src="/src/main.ts"></script>
+</html>

@@ -27,14 +27,17 @@ overlay.hidden = !config.debug;
 document.body.appendChild(overlay);
 
 // UI controls
-const nInput = document.getElementById("n") as HTMLInputElement;
+const nSlider = document.getElementById("n") as HTMLInputElement;
+const nValueDisplay = document.getElementById("n-value-display") as HTMLDivElement;
 const focalInput = document.getElementById("focal") as HTMLInputElement;
 const spinInput = document.getElementById("spin") as HTMLInputElement;
 const debugCheckbox = document.getElementById("debug") as HTMLInputElement;
 const resetButton = document.getElementById("reset") as HTMLButtonElement;
 
 // Initialize controls from config
-nInput.value = String(config.N);
+nSlider.value = String(config.N);
+nValueDisplay.textContent = String(config.N);
+updateSliderTrackFill(nSlider, config.N, 1, 64);
 focalInput.value = String(config.focal);
 spinInput.value = String(config.spin);
 debugCheckbox.checked = config.debug;
@@ -297,15 +300,55 @@ if (canvas) {
 }
 
 // UI control changes
-nInput.addEventListener("change", () => {
-  let val = Math.max(1, Number(nInput.value) || 16);
-  nInput.value = String(val);
+// Handle N slider changes
+nSlider.addEventListener("input", () => {
+  const val = Math.max(1, Math.min(64, Number(nSlider.value) || config.N));
+  nSlider.value = String(val);
+  nValueDisplay.textContent = String(val);
+  updateSliderTrackFill(nSlider, val, 1, 64);
+});
+
+nSlider.addEventListener("change", () => {
+  const val = Math.max(1, Number(nSlider.value) || config.N);
   config.N = val;
+  nValueDisplay.textContent = String(val);
+  updateSliderTrackFill(nSlider, val, 1, 64);
   // Rebuild lattice
   lattice = createLattice(val);
   f = clampFocal(config.focal, lattice.N);
   scale = computeScale();
   rebuildPickList();
+});
+
+nValueDisplay.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === "Escape") {
+    e.preventDefault();
+    (e.target as HTMLElement).blur();
+  }
+});
+
+nValueDisplay.addEventListener("blur", () => {
+  let val = Math.max(1, Math.min(64, Number(nValueDisplay.textContent) || config.N));
+  config.N = val;
+  nSlider.value = String(val);
+  nValueDisplay.textContent = String(val);
+  // Rebuild lattice
+  lattice = createLattice(val);
+  f = clampFocal(config.focal, lattice.N);
+  scale = computeScale();
+  rebuildPickList();
+});
+
+nValueDisplay.addEventListener("focus", (e) => {
+  (e.target as HTMLElement).select();
+});
+
+nValueDisplay.addEventListener("input", () => {
+  const val = Math.max(1, Math.min(64, Number(nValueDisplay.textContent) || config.N));
+  nSlider.value = String(val);
+  // Update display but don't rebuild lattice until blur
+  nValueDisplay.textContent = String(val);
+  updateSliderTrackFill(nSlider, Number(val) || config.N, 1, 64);
 });
 
 focalInput.addEventListener("change", () => {
@@ -350,4 +393,10 @@ window.addEventListener("keydown", (e) => {
 });
 
 // Start animation loop
+// Update the track fill gradient based on current value
+function updateSliderTrackFill(slider: HTMLInputElement, value: number, min: number, max: number): void {
+  const percentage = ((value - min) / (max - min)) * 100;
+  slider.style.setProperty("--track-fill", `${percentage}%`);
+}
+
 requestAnimationFrame(frame);
