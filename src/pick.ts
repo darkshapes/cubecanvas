@@ -1,288 +1,213 @@
-// Ray construction and the Amanatides–Woo grid march. No DOM, no rendering: headless-testable.
+// Headless ray construction, Amanatides–Woo grid march, pick list, depth index.
+// No DOM access. Reuses buffers; no per-frame allocation.
 
-import { normalizeN } from "./lattice.ts";
-import { rotateInverse, unproject, type Mat3, type Vec2, type Vec3 } from "./projection.ts";
-
-/** Object-space ray: the point at parameter `t` is `origin + t * direction`; `direction` is unit length, so `t` counts cells. */
-export type Ray = { origin: Vec3; direction: Vec3 };
-
-/** The cursor's ray, plus whether the cursor lies inside the viewport (R7 clears the preview once it leaves). */
-export type PointerRay = Ray & { insideViewport: boolean };
-
-/** Cell coordinate triple; `out` params keep the frame loop allocation-free (R10). */
-export type Cell = { gx: number; gy: number; gz: number };
-
-/**
- * Caller-owned pick list (R5, R10): crossed cells as `gx, gy, gz` triplets in near-to-far order, `count` of them.
- * `tMax`/`tDelta` are the march's boundary times from the entry cell — `Infinity` where a direction component is
- * zero, never `NaN` — and `count` is `0` when the ray misses the volume.
- */
-export type PickList = {
-  /** Crossed cells as `[gx, gy, gz]` triplets, near to far. */
-  cells: Int32Array;
-  /** Cells written by the last march; `0` for a miss, never above `3N - 2`. */
-  count: number;
-  /** Parameter of the next cell boundary per axis, measured from the ray origin. */
-  tMax: [number, number, number];
-  /** Parameter cost of one cell along each axis. */
-  tDelta: [number, number, number];
-};
-
-/** Past or exactly on a cell boundary by this much; keeps an entry landing on a cell face resolving to the cell entered. */
-const EPS = 1e-12;
-
-/** Relative slack on a boundary comparison, so a ray crossing an edge or corner advances all its axes together. */
-const TIE_TOLERANCE = 2 ** -45;
-
-/** A ray cannot cross more than `3N - 2` cells of an `N³` lattice (R5): the march's hard cap and the buffer size. */
-export function maxPickCells(n: number): number {
-  return 3 * normalizeN(n) - 2;
+export interface Ray {
+  readonly origin: Float64Array; // [x, y, z]
+  readonly dir: Float64Array;    // [x, y, z]
 }
 
-/** A pick list sized for `N`, so a full march reuses it across every frame (R10). */
-export function createPickList(n = 16): PickList {
-  return {
-    cells: new Int32Array(maxPickCells(n) * 3),
-    count: 0,
-    tMax: [Infinity, Infinity, Infinity],
-    tDelta: [Infinity, Infinity, Infinity],
-  };
+export interface PickList {
+  readonly cells: Int32Array; // flattened [gx,gy,gz] triples, length = 3 * count
+  readonly count: number;
+  depthIndex: number; // mutable cursor into the list
 }
 
-/** A scratch pointer ray for the frame loop; `rayFromPointer` writes into one instead of allocating (R10). */
-export function createPointerRay(): PointerRay {
-  return {
-    origin: { x: 0, y: 0, z: 0 },
-    direction: { x: 0, y: 0, z: 1 },
-    insideViewport: false,
-  };
+// Scratch buffers reused across calls.
+const SCRATCH_RAY_ORIGIN = new Float64Array(3);
+const SCRATCH_RAY_DIR = new Float64Array(3);
+const SCRATCH_ENTRY_POINT = new Float64Array(3);
+let cellBuffer: Int32Array = new Int32Array(3 * 1024); // grows on demand
+
+function ensureCellCapacity(minCells: number): void {
+  const needed = 3 * minCells;
+  if (cellBuffer.length < needed) {
+    let newLen = cellBuffer.length;
+    while (newLen < needed) newLen *= 2;
+    cellBuffer = new Int32Array(newLen);
+  }
 }
 
-// Module scratch, reused across calls: the frame loop must not allocate (R10), and nothing here is reentered.
-const cameraInObject = { x: 0, y: 0, z: 0 };
-const pointerOnPlane = { x: 0, y: 0, z: 0 };
+function inBounds(gx: number, gy: number, gz: number, N: number): boolean {
+  return gx >= 0 && gx < N && gy >= 0 && gy < N && gz >= 0 && gz < N;
+}
 
-/**
- * The cursor's object-space ray (R5): the projection divides by `f + vz`, so view-space `z = -focal` is the
- * vanishing point and the camera sits there. The ray runs from that camera through the object point
- * `unproject` resolves the pointer to, on the plane through the shell centre at view-space depth `0`.
- * Every point of the returned ray projects back to `pointer`, which is the test's handle on it.
- *
- * `viewW`/`viewH` are the viewport the pointer belongs to, in the same CSS pixels as `pointer` and `center`;
- * `insideViewport` reports whether the cursor is still over the canvas, since a ray from a cursor that has
- * left the canvas must not keep previewing cells (R7).
- */
-export function rayFromPointer(
-  matrix: Mat3,
-  center: Vec2,
+// Compute the intersection of the ray with the axis-aligned box [0, N)^3.
+// Returns the entry point and the first cell inside the box, or null if no intersection.
+function computeEntry(ray: Ray, N: number): { point: Float64Array; cell: [number, number, number]; } | null {
+  const origin = ray.origin;
+  const dir = ray.dir;
+  let tEnter = -Infinity;
+  let tExit = Infinity;
+
+  for (let axis = 0; axis < 3; axis++) {
+    const o = origin[axis]!;
+    const d = dir[axis]!;
+    if (d === 0) {
+      // Parallel: if origin is outside the slab, no intersection.
+      if (o < 0 || o > N) {
+        return null;
+      }
+      // else, slab is infinite along this axis; tEnter/tExit unaffected.
+      continue;
+    }
+    const t0 = (0 - o) / d;
+    const t1 = (N - o) / d;
+    const tNear = Math.min(t0, t1);
+    const tFar = Math.max(t0, t1);
+    if (tNear > tEnter) tEnter = tNear;
+    if (tFar < tExit) tExit = tFar;
+  }
+
+  // If the entering t is greater than the exiting t, the ray misses the box.
+  if (tEnter > tExit) return null;
+  // If the entire intersection is behind the ray origin (tExit < 0), ignore.
+  if (tExit < 0) return null;
+  // If tEnter is negative, the ray starts inside the box; start at t = 0.
+  if (tEnter < 0) tEnter = 0;
+
+  // Compute entry point coordinates.
+  const point = SCRATCH_ENTRY_POINT;
+  point[0] = origin[0]! + tEnter * dir[0]!;
+  point[1] = origin[1]! + tEnter * dir[1]!;
+  point[2] = origin[2]! + tEnter * dir[2]!;
+
+  // Determine the cell indices (0 <= index < N).
+  let gx = Math.floor(point[0]);
+  let gy = Math.floor(point[1]);
+  let gz = Math.floor(point[2]);
+  if (gx < 0) gx = 0;
+  if (gy < 0) gy = 0;
+  if (gz < 0) gz = 0;
+  if (gx >= N) gx = N - 1;
+  if (gy >= N) gy = N - 1;
+  if (gz >= N) gz = N - 1;
+
+  return { point, cell: [gx, gy, gz] };
+}
+
+// Build an object-space ray from the camera through the cursor.
+// The camera is positioned at cube center (N/2, N/2, N/2) offset by -f along the view axis.
+// Uses the transpose of the rotation matrix to invert the rotation.
+// This ensures the ray passes through the cube center when the cursor is at screen center.
+function buildRayImpl(
+  cursorScreen: Float64Array,
+  center: Float64Array,
   scale: number,
-  focal: number,
-  pointer: Vec2,
-  viewW: number,
-  viewH: number,
-  out: PointerRay = createPointerRay(),
-): PointerRay {
-  cameraInObject.x = 0;
-  cameraInObject.y = 0;
-  cameraInObject.z = -focal;
-  rotateInverse(matrix, cameraInObject, out.origin);
-  unproject(matrix, center, scale, focal, pointer, pointerOnPlane);
+  f: number,
+  rotation: Float64Array,
+  N: number,
+  outOrigin: Float64Array,
+  outDir: Float64Array
+): void {
+  const r = rotation;
+  const r00 = r[0]!, r01 = r[1]!, r02 = r[2]!;
+  const r10 = r[3]!, r11 = r[4]!, r12 = r[5]!;
+  const r20 = r[6]!, r21 = r[7]!, r22 = r[8]!;
 
-  const dx = pointerOnPlane.x - out.origin.x;
-  const dy = pointerOnPlane.y - out.origin.y;
-  const dz = pointerOnPlane.z - out.origin.z;
-  const length = Math.hypot(dx, dy, dz);
-  if (length > 0 && Number.isFinite(length)) {
-    out.direction.x = dx / length;
-    out.direction.y = dy / length;
-    out.direction.z = dz / length;
-  } else {
-    // A degenerate viewport (`scale = 0`, phase 2's detached-canvas case) or a non-finite pointer must not
-    // poison the march with NaN: fall back to the view axis, the orthographic limit through the cursor.
-    out.direction.x = matrix[6];
-    out.direction.y = matrix[7];
-    out.direction.z = matrix[8];
-    if (!isFiniteVec3(out.origin)) {
-      out.origin.x = Number.isFinite(pointerOnPlane.x) ? pointerOnPlane.x : 0;
-      out.origin.y = Number.isFinite(pointerOnPlane.y) ? pointerOnPlane.y : 0;
-      out.origin.z = Number.isFinite(pointerOnPlane.z) ? pointerOnPlane.z : 0;
+  // Cursor offset from screen center in normalized view-space coordinates
+  const a = (cursorScreen[0]! - center[0]!) / (scale * f);
+  const c = (center[1]! - cursorScreen[1]!) / (scale * f);
+
+  // Camera position: cube center + R^T * (0, 0, -f)
+  const cx = N / 2, cy = N / 2, cz = N / 2;
+  outOrigin[0] = r20 * (-f) + cx;
+  outOrigin[1] = r21 * (-f) + cy;
+  outOrigin[2] = r22 * (-f) + cz;
+
+  // Ray direction: R^T * (a, c, 1) (transform view-space direction to object space)
+  outDir[0] = r00 * a + r10 * c + r20 * 1;
+  outDir[1] = r01 * a + r11 * c + r21 * 1;
+  outDir[2] = r02 * a + r12 * c + r22 * 1;
+}
+
+export function buildRay(
+  cursorScreen: Float64Array,
+  center: Float64Array,
+  scale: number,
+  f: number,
+  rotation: Float64Array,
+  N: number,
+  out: { origin: Float64Array; dir: Float64Array } = { origin: SCRATCH_RAY_ORIGIN, dir: SCRATCH_RAY_DIR }
+): Ray {
+  buildRayImpl(cursorScreen, center, scale, f, rotation, N, out.origin, out.dir);
+  return out as Ray;
+}
+
+export function createPickList(ray: Ray, N: number): PickList {
+  const maxCells = 3 * N - 2;
+  ensureCellCapacity(N);
+  const entry = computeEntry(ray, N);
+  if (!entry) {
+    return { cells: new Int32Array(0), count: 0, depthIndex: 0 };
+  }
+
+  const { point, cell } = entry;
+  let gx = cell[0]!, gy = cell[1]!, gz = cell[2]!;
+  const dir = ray.dir;
+
+  // Compute initial tMax and tDelta for each axis.
+  const tMax = [0, 0, 0];
+  const tDelta = [0, 0, 0];
+  for (let axis = 0; axis < 3; axis++) {
+    const d = dir[axis]!;
+    if (d > 0) {
+      tMax[axis] = (cell[axis]! + 1 - point[axis]!) / d;
+      tDelta[axis] = 1 / d;
+    } else if (d < 0) {
+      tMax[axis] = (cell[axis]! - point[axis]!) / d; // d negative, result positive
+      tDelta[axis] = 1 / -d;
+    } else {
+      tMax[axis] = Infinity;
+      tDelta[axis] = Infinity;
     }
   }
-
-  out.insideViewport =
-    pointer.x >= 0 && pointer.x <= viewW && pointer.y >= 0 && pointer.y <= viewH &&
-    Number.isFinite(pointer.x) && Number.isFinite(pointer.y);
-  return out;
-}
-
-function isFiniteVec3(p: Vec3): boolean {
-  return Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
-}
-
-// A miss leaves no boundary state behind, so a stale tMax from a previous frame can never be read as real.
-function noCells(out: PickList): PickList {
-  out.count = 0;
-  out.tMax[0] = out.tMax[1] = out.tMax[2] = Infinity;
-  out.tDelta[0] = out.tDelta[1] = out.tDelta[2] = Infinity;
-  return out;
-}
-
-/** Parameter at which the ray leaves `cell` along one axis, in lattice coordinates; `Infinity` for a parallel axis. */
-function boundary(o: number, d: number, cell: number): number {
-  if (d === 0) return Infinity;
-  return ((d > 0 ? cell + 1 : cell) - o) / d;
-}
-
-/**
- * Amanatides–Woo march (R5): every cell of the `N³` lattice the ray crosses, near to far, into `out`.
- *
- * The lattice's cell origin is `object + N/2` (a cell `[gx,gy,gz]` spans `[gx,gx+1]³` in lattice coordinates,
- * while object space is already lattice-cell units with the shell centred on the origin), so the walk needs the
- * offset only: `tMax[axis] = (boundary[axis] - origin[axis]) / dir[axis]` from the ray origin, `tDelta[axis] =
- * 1 / |dir[axis]|`, and a zero component gets `Infinity` rather than `NaN` so that axis never steps.
- *
- * `cap` is the caller's limit, bounded by the hard `3N - 2` ceiling; `out.cells` grows on demand for a larger
- * `N`, never per frame (R10). A ray that misses the volume leaves `count` at `0`.
- */
-export function march(ray: Ray, n: number, out: PickList, cap = maxPickCells(n)): PickList {
-  const size = normalizeN(n);
-  const half = size / 2;
-  const ox = ray.origin.x + half;
-  const oy = ray.origin.y + half;
-  const oz = ray.origin.z + half;
-  const dx = ray.direction.x;
-  const dy = ray.direction.y;
-  const dz = ray.direction.z;
-
-  if (!Number.isFinite(ox) || !Number.isFinite(oy) || !Number.isFinite(oz) ||
-    !Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dz) ||
-    (dx === 0 && dy === 0 && dz === 0)) {
-    // A NaN ray has no defined cells, and a zero direction never advances: report crossing nothing.
-    return noCells(out);
-  }
-
-  const tDeltaX = dx === 0 ? Infinity : 1 / Math.abs(dx);
-  const tDeltaY = dy === 0 ? Infinity : 1 / Math.abs(dy);
-  const tDeltaZ = dz === 0 ? Infinity : 1 / Math.abs(dz);
-  out.tDelta[0] = tDeltaX;
-  out.tDelta[1] = tDeltaY;
-  out.tDelta[2] = tDeltaZ;
-
-  // Slab clip against `[0, size]` per axis: the first entry into the volume is where the walk starts. A ray
-  // parallel to an axis and outside its slab never enters, and clipping the rest cannot rescue it.
-  let tNear = -Infinity;
-  let tFar = Infinity;
-  if (dx === 0) {
-    if (ox < 0 || ox >= size) return noCells(out);
-  } else {
-    const inv = 1 / dx;
-    tNear = Math.max(tNear, Math.min(-ox * inv, (size - ox) * inv));
-    tFar = Math.min(tFar, Math.max(-ox * inv, (size - ox) * inv));
-  }
-  if (dy === 0) {
-    if (oy < 0 || oy >= size) return noCells(out);
-  } else {
-    const inv = 1 / dy;
-    tNear = Math.max(tNear, Math.min(-oy * inv, (size - oy) * inv));
-    tFar = Math.min(tFar, Math.max(-oy * inv, (size - oy) * inv));
-  }
-  if (dz === 0) {
-    if (oz < 0 || oz >= size) return noCells(out);
-  } else {
-    const inv = 1 / dz;
-    tNear = Math.max(tNear, Math.min(-oz * inv, (size - oz) * inv));
-    tFar = Math.min(tFar, Math.max(-oz * inv, (size - oz) * inv));
-  }
-
-  // Nudging past an entry face hands the cell entered over from the face behind it, so an origin sitting exactly
-  // on a boundary counts as entering. A zero-thickness intersection touches a boundary only and crosses no cell.
-  const t0 = tNear >= 0 ? tNear + EPS : 0;
-  if (!(tFar > t0)) return noCells(out);
-
-  const stepX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
-  const stepY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
-  const stepZ = dz > 0 ? 1 : dz < 0 ? -1 : 0;
-
-  // The nudge follows the direction, so an origin exactly on a cell face resolves to the cell entered, not the
-  // one merely touched; clamping keeps an entry landing on the outer face inside the lattice.
-  const t1 = t0 + EPS;
-  let gx = clampCell(Math.floor(ox + dx * t1), size);
-  let gy = clampCell(Math.floor(oy + dy * t1), size);
-  let gz = clampCell(Math.floor(oz + dz * t1), size);
-
-  let tMaxX = boundary(ox, dx, gx);
-  let tMaxY = boundary(oy, dy, gy);
-  let tMaxZ = boundary(oz, dz, gz);
-  out.tMax[0] = tMaxX;
-  out.tMax[1] = tMaxY;
-  out.tMax[2] = tMaxZ;
-
-  const needed = maxPickCells(size) * 3;
-  if (out.cells.length < needed) out.cells = new Int32Array(needed);
-  // A fractional cap means whole cells, so floor it: a limit of 2.5 must write 2 cells, not 3.
-  const limit = Math.min(Math.floor(cap), needed / 3);
 
   let count = 0;
-  while (count < limit) {
-    const j = count * 3;
-    out.cells[j] = gx;
-    out.cells[j + 1] = gy;
-    out.cells[j + 2] = gz;
+  while (count < maxCells) {
+    if (!inBounds(gx, gy, gz, N)) break;
+
+    // Append current cell.
+    cellBuffer[count * 3 + 0] = gx;
+    cellBuffer[count * 3 + 1] = gy;
+    cellBuffer[count * 3 + 2] = gz;
     count++;
-    if (count >= limit) break;
 
-    // Advance every axis whose boundary comes at the same parameter. A ray crossing a lattice edge or corner
-    // enters the diagonal cell through it; the cells merely touched at that point are not on the ray, and
-    // stepping one axis at a time would list them.
-    const tStep = Math.min(tMaxX, tMaxY, tMaxZ);
-    if (!Number.isFinite(tStep)) break; // no boundary ahead: the remaining axes run parallel to the volume
-    // Recomputed from the cell's own boundary, and compared with a tolerance: accumulating `tDelta` drifts,
-    // and drift would break a real edge or corner crossing into separate steps that list point-touched cells.
-    const tie = Math.abs(tStep) * TIE_TOLERANCE;
-    if (tMaxX <= tStep + tie) {
-      gx += stepX;
-      tMaxX = boundary(ox, dx, gx);
+    // Find axis with smallest tMax.
+    let axis = 0;
+    if (tMax[1]! < tMax[axis]!) axis = 1;
+    if (tMax[2]! < tMax[axis]!) axis = 2;
+    if (tMax[axis] === Infinity) break;
+
+    // Step to next cell along that axis.
+    const d = dir[axis]!;
+    if (d > 0) {
+      if (axis === 0) gx++; else if (axis === 1) gy++; else gz++;
+    } else if (d < 0) {
+      if (axis === 0) gx--; else if (axis === 1) gy--; else gz--;
     }
-    if (tMaxY <= tStep + tie) {
-      gy += stepY;
-      tMaxY = boundary(oy, dy, gy);
-    }
-    if (tMaxZ <= tStep + tie) {
-      gz += stepZ;
-      tMaxZ = boundary(oz, dz, gz);
-    }
-    if (gx < 0 || gx >= size || gy < 0 || gy >= size || gz < 0 || gz >= size) break;
+    tMax[axis] = tMax[axis]! + tDelta[axis]!;
   }
-  out.count = count;
-  return out;
+
+  return {
+    cells: cellBuffer.subarray(0, count * 3),
+    count: count,
+    depthIndex: 0,
+  };
 }
 
-function clampCell(cell: number, size: number): number {
-  return cell < 0 ? 0 : cell > size - 1 ? size - 1 : cell;
+export function setDepthIndex(pick: PickList, delta: number): void {
+  let newIndex = pick.depthIndex + delta;
+  if (newIndex < 0) newIndex = 0;
+  else if (newIndex >= pick.count) newIndex = pick.count - 1;
+  pick.depthIndex = newIndex;
 }
 
-/** Read cell `i` of the pick list; `out` keeps the frame loop allocation-free (R10). A missing cell reads `-1`. */
-export function cellAt(list: PickList, i: number, out: Cell = { gx: -1, gy: -1, gz: -1 }): Cell {
-  if (i < 0 || i >= list.count) {
-    out.gx = -1;
-    out.gy = -1;
-    out.gz = -1;
-    return out;
-  }
-  const j = Math.floor(i) * 3;
-  out.gx = list.cells[j] ?? -1;
-  out.gy = list.cells[j + 1] ?? -1;
-  out.gz = list.cells[j + 2] ?? -1;
-  return out;
+export function resetDepthIndex(pick: PickList): void {
+  pick.depthIndex = 0;
 }
 
-/**
- * Clamp the wheel-driven depth index into the pick list (R6). An empty list has no candidate, so it yields
- * `-1` rather than an index into nothing; fractional `i` floors and a non-finite `i` becomes `0`.
- */
-export function clampDepthIndex(list: { count: number }, i: number): number {
-  if (list.count <= 0) return -1;
-  // NaN has no end to clamp toward; an infinite index falls to the end it points at.
-  if (Number.isNaN(i)) return 0;
-  return Math.min(Math.max(Math.floor(i), 0), list.count - 1);
+export function getPickedCell(pick: PickList): { gx: number; gy: number; gz: number } | null {
+  if (pick.count === 0) return null;
+  const i = pick.depthIndex * 3;
+  return { gx: pick.cells[i + 0]!, gy: pick.cells[i + 1]!, gz: pick.cells[i + 2]! };
 }

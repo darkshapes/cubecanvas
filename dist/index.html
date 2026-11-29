@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<script type="module" crossorigin src="/assets/index-BJq2A-nM.js"></script>
+
+<meta charset="utf-8">
+<title>CubeCanvas</title>
+<style>html,body{background:#0b0b0f;height:100%;margin:0;font-family:ui-sans-serif,system-ui,sans-serif;overflow:hidden}canvas{width:100vw;height:100vh;display:block}#panel{z-index:10;color:#e5e5ea;background:#141419bf;border-radius:6px;align-items:center;gap:8px;padding:6px 10px;font-size:12px;line-height:1.4;display:inline-flex;position:absolute;top:10px;left:10px}#panel label{white-space:nowrap;align-items:center;gap:4px;display:flex}#panel input[type=number],#panel input[type=range]{width:6ch}#panel button,#panel input[type=checkbox]{cursor:pointer}#crosshair{pointer-events:none;-webkit-user-select:none;user-select:none;border:2px solid #fff9;border-radius:50%;width:14px;height:14px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}</style>
+<canvas id="cube"></canvas>
+<div id="panel">
+  <label>N <input type="number" id="n" min="1" step="1" value="16"></label>
+  <label>focal <input type="number" id="focal" step="1" value="24"></label>
+  <label>spin <input type="number" id="spin" step="0.01" value="0.15"></label>
+  <label><input type="checkbox" id="debug" checked> debug</label>
+  <button id="reset">reset</button>
+</div>
+<div id="crosshair"></div>

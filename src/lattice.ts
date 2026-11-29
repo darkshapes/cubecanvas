@@ -1,85 +1,71 @@
-// Occupancy of the invisible N³ lattice. No DOM, no rendering: headless-testable.
+export type Axis = 0 | 1 | 2;
+export type Side = -1 | 1;
 
-/** `occupied` is indexed as `i = (gz * N + gy) * N + gx`; cell `[gx,gy,gz]` spans `[gx,gx+1] × [gy,gy+1] × [gz,gz+1]`. */
-export type Lattice = {
-  /** Cells per axis: always `>= 16` and `N % 16 === 0`. */
-  N: number;
-  /** One byte per cell, `0` empty, `1` placed. */
-  occupied: Uint8Array;
-  index(gx: number, gy: number, gz: number): number;
-  bounds(gx: number, gy: number, gz: number): boolean;
-  toggle(gx: number, gy: number, gz: number): 0 | 1;
-  rebuild(n: number): void;
-};
-
-/** The lattice owns the `N` invariant: 16 is the floor and off-multiples round up instead of being rejected. */
-export function normalizeN(requested: number): number {
-  if (!Number.isFinite(requested)) return 16;
-  return Math.ceil(Math.max(16, requested) / 16) * 16;
+export interface Lattice {
+  readonly N: number;
+  readonly occupied: Uint8Array;
+  encode: (gx: number, gy: number, gz: number) => number;
+  decode: (i: number) => { gx: number; gy: number; gz: number };
+  toggle: (gx: number, gy: number, gz: number) => 0 | 1;
+  inBounds: (gx: number, gy: number, gz: number) => boolean;
+  hasNeighbourFace: (gx: number, gy: number, gz: number, axis: Axis, side: Side) => boolean;
+  enumerateFaces: () => { gx: number; gy: number; gz: number; axis: Axis; side: Side }[];
 }
 
-const volume = (n: number): number => n * n * n;
+export function createLattice(N: number): Lattice {
+  let size = N | 0;
+  if (size < 1) size = 1;
+  const occupied = new Uint8Array(size * size * size);
 
-export function createLattice(n: number): Lattice {
-  const size = normalizeN(n);
-  const lattice: Lattice = {
-    N: size,
-    occupied: new Uint8Array(volume(size)),
-    index: (gx, gy, gz) => (gz * lattice.N + gy) * lattice.N + gx,
-    bounds: (gx, gy, gz) =>
-      gx >= 0 &&
-      gx < lattice.N &&
-      gy >= 0 &&
-      gy < lattice.N &&
-      gz >= 0 &&
-      gz < lattice.N,
-    toggle: (gx, gy, gz) => {
-      // Out-of-bounds input is ignored; an absent cell reports its existing state: empty.
-      if (!lattice.bounds(gx, gy, gz)) return 0;
-      const i = lattice.index(gx, gy, gz);
-      const state: 0 | 1 = (lattice.occupied[i] ?? 0) === 0 ? 1 : 0;
-      lattice.occupied[i] = state;
-      return state;
-    },
-    rebuild: (next) => {
-      // Mutates in place so callers holding this reference keep working; a new
-      // Uint8Array is zero-filled, which makes the rebuilt lattice hollow.
-      const size = normalizeN(next);
-      lattice.N = size;
-      lattice.occupied = new Uint8Array(volume(size));
-    },
-  };
-  return lattice;
-}
+  function encode(gx: number, gy: number, gz: number): number {
+    return (gz * size + gy) * size + gx;
+  }
 
-function emptyOrOutside(lattice: Lattice, gx: number, gy: number, gz: number): boolean {
-  if (!lattice.bounds(gx, gy, gz)) return true;
-  return (lattice.occupied[lattice.index(gx, gy, gz)] ?? 0) === 0;
-}
+  function decode(i: number): { gx: number; gy: number; gz: number } {
+    const gz = (i / (size * size)) | 0;
+    const gy = ((i / size) | 0) % size;
+    const gx = i % size;
+    return { gx, gy, gz };
+  }
 
-/** True when any of the 6 axis-aligned neighbours is empty or outside the lattice. */
-function hasVisibleFace(lattice: Lattice, gx: number, gy: number, gz: number): boolean {
-  return (
-    emptyOrOutside(lattice, gx + 1, gy, gz) ||
-    emptyOrOutside(lattice, gx - 1, gy, gz) ||
-    emptyOrOutside(lattice, gx, gy + 1, gz) ||
-    emptyOrOutside(lattice, gx, gy - 1, gz) ||
-    emptyOrOutside(lattice, gx, gy, gz + 1) ||
-    emptyOrOutside(lattice, gx, gy, gz - 1)
-  );
-}
+  function inBounds(gx: number, gy: number, gz: number): boolean {
+    return gx >= 0 && gx < size && gy >= 0 && gy < size && gz >= 0 && gz < size;
+  }
 
-/** Cell indices owning at least one visible face; one entry per cell, no vertices. */
-export function faces(lattice: Lattice): number[] {
-  const owners: number[] = [];
-  const { N, occupied } = lattice;
-  let i = 0;
-  for (let gz = 0; gz < N; gz++) {
-    for (let gy = 0; gy < N; gy++) {
-      for (let gx = 0; gx < N; gx++, i++) {
-        if (occupied[i] === 1 && hasVisibleFace(lattice, gx, gy, gz)) owners.push(i);
+  function toggle(gx: number, gy: number, gz: number): 0 | 1 {
+    const i = encode(gx, gy, gz);
+    const current = occupied[i] ?? 0;
+    const next = current ? 0 : 1;
+    occupied[i] = next;
+    return next;
+  }
+
+  function hasNeighbourFace(gx: number, gy: number, gz: number, axis: Axis, side: Side): boolean {
+    let nx = gx, ny = gy, nz = gz;
+    if (axis === 0) nx += side;
+    else if (axis === 1) ny += side;
+    else nz += side;
+    if (!inBounds(nx, ny, nz)) return true;
+    return (occupied[encode(nx, ny, nz)] ?? 0) === 0;
+  }
+
+  function enumerateFaces(): { gx: number; gy: number; gz: number; axis: Axis; side: Side }[] {
+    const faces: { gx: number; gy: number; gz: number; axis: Axis; side: Side }[] = [];
+    for (let gz = 0; gz < size; gz++) {
+      for (let gy = 0; gy < size; gy++) {
+        for (let gx = 0; gx < size; gx++) {
+          if ((occupied[encode(gx, gy, gz)] ?? 0) === 0) continue;
+          if (hasNeighbourFace(gx, gy, gz, 0, -1)) faces.push({ gx, gy, gz, axis: 0, side: -1 });
+          if (hasNeighbourFace(gx, gy, gz, 0, 1)) faces.push({ gx, gy, gz, axis: 0, side: 1 });
+          if (hasNeighbourFace(gx, gy, gz, 1, -1)) faces.push({ gx, gy, gz, axis: 1, side: -1 });
+          if (hasNeighbourFace(gx, gy, gz, 1, 1)) faces.push({ gx, gy, gz, axis: 1, side: 1 });
+          if (hasNeighbourFace(gx, gy, gz, 2, -1)) faces.push({ gx, gy, gz, axis: 2, side: -1 });
+          if (hasNeighbourFace(gx, gy, gz, 2, 1)) faces.push({ gx, gy, gz, axis: 2, side: 1 });
+        }
       }
     }
+    return faces;
   }
-  return owners;
+
+  return { N: size, occupied, encode, decode, toggle, inBounds, hasNeighbourFace, enumerateFaces };
 }
