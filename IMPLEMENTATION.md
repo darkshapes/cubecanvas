@@ -123,7 +123,7 @@ Steps:
    4. guidelines + ghost preview
 2. Draw the 12 shell edges in **one** `beginPath()`; do not `stroke()` per edge. Split far/near by comparing each edge's view-space midpoint depth against the placed contents' near-face depth (~12 comparisons, no sorting).
 3. Draw only faces between a placed cell and an empty or out-of-bounds neighbour (no shared internal faces). Sort front-to-back by marching the lattice along the view axis (depth is monotone along the march — no depth artefacts, no sorting artefacts). Faces are opaque, lit flat per axis-normal.
-4. Guidelines: on hover inside the volume, resolve the pick list to one candidate cell at the current depth index. Draw guidelines through the candidate's centre along object-space `x` and `y`, each extended to the shell wall in both directions. They meet at the candidate and read as a 3D crosshair pinned to a location, rotating with the cube. Guidelines live in the lattice frame (never screen-space).
+4. Guidelines: on hover inside the volume, resolve the pick list to one candidate cell at the current depth index. Draw guidelines through the candidate's centre along object-space `x`, `y`, and `z`, each extended to the shell wall in both directions. They meet at the candidate and read as a 3D crosshair pinned to a location, rotating with the cube. Guidelines live in the lattice frame (never screen-space).
 5. Ghost: draw the candidate as a ghost — translucent fill plus a thin outline. Visually distinct from placed cubes; renders on top of them.
 6. Highlight the candidate's shared faces differently from placed faces.
 7. When the cursor leaves the volume, guidelines and ghost disappear on the next frame (no fade). Add 1–2 frames of hysteresis before the highlight moves between cells (no chatter).
@@ -196,7 +196,7 @@ Steps:
 Acceptance checklist (from `cubecanvas.md` §11):
 1. On load: one rotating transparent wireframe cube, no other geometry.
 2. Move `N` at runtime; the cube rebuilds and stays hollow.
-3. Hover inside the shell: one ghost cube plus `x`/`y` guidelines to the shell wall appear; leave the shell: both disappear.
+3. Hover inside the shell: one ghost cube plus `x`/`y`/`z` guidelines to the shell wall appear; leave the shell: both disappear.
 4. Guidelines rotate with the cube and stay pinned to the candidate cell.
 5. Wheel changes the depth index; `z <i>/<count>` updates; the ghost moves along the view axis.
 6. Orbit-drag never places a cell. A still click does place one.

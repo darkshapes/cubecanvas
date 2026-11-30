@@ -335,7 +335,7 @@ export function render(state: {
       return occupied[(nz * N + ny) * N + nx] === 1;
     }
 
-    // Draw guidelines: lines from candidate center to shell walls along x and y.
+    // Draw guidelines: lines from candidate center to shell walls along x, y, and z.
     ctx.strokeStyle = "rgba(204,51,17, 0.9)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -359,6 +359,15 @@ export function render(state: {
     ctx.lineTo(mx2, my2);
     ctx.moveTo(mx2, my2);
     ctx.lineTo(mx5, my5);
+    // Z axis lines
+    const pMinZ = projectPoint(cx, cy, 0);
+    const mx6 = pMinZ[0]!, my6 = pMinZ[1]!;
+    const pMaxZ = projectPoint(cx, cy, N);
+    const mx7 = pMaxZ[0]!, my7 = pMaxZ[1]!;
+    ctx.moveTo(mx6, my6);
+    ctx.lineTo(mx2, my2);
+    ctx.moveTo(mx2, my2);
+    ctx.lineTo(mx7, my7);
     ctx.stroke();
 
     // Build candidate faces (6) with shared flag and depth.
