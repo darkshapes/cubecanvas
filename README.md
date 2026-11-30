@@ -23,14 +23,17 @@ Your browser should then open automatically to `http://localhost:5173`.
 
 ### Operation
 
-- At the center of the screen is the main cube. The top left shows dropdown menus, the top right shows statistic information.
-- The main cube is composed of many inner cubes.
-- Hovering the cursor over the main cube previews inner cube selection.
-- Clicking while hovering over the main cube selects an inner cube.
-- Clicking outside of the main cube (the area where the preview disappears) allows mouse rotation of the main cube.
-- The first dropdown in the top left menu determines the number of inner cubes. The systems supports up to 32 divisions (32768 inner cubes)
-- The second dropdown in the top left menu changes the field of view (ie: narrow or wide viewing angles).
-- The third dropdown in the top left menu changes the rate the idle cube rotates around the central axis.
+- At the center of the screen is the _cube_. The top left shows dropdown menus.
+- The cube is composed of many inner cubes called the _lattice_.
+- Hovering the cursor over the cube previews a _candidate_ selected in the lattice.
+- The position and depth of the candidate is aided by red _guidelines_.
+- Clicking while a hovering places a cube at the candidate location. Clicking the same candidate again removes the cube.
+- Clicking outside of the preview area allows mouse rotation of the cube.
+- The first dropdown in the top left menu determines the size of the lattice. The systems supports up to 64 divisions (262144 inner cubes)
+- The second dropdown in the top left menu changes the field of view, narrowing or widening viewing angles of the cube.
+- The third dropdown in the top left menu changes the cube spin rate when idle.
+- Clicking the _debug_ button displays statistic information at the top right.
+- Clicking _reset_ returns all lattice and navigation settings to the default.
 
 ### Disclosure
 
