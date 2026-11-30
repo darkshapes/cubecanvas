@@ -59,10 +59,26 @@
     background: #e5e5ea;
     cursor: pointer;
   }
+  /* Firefox */
+  .vertical-slider::-moz-range-track {
+    background: white;
+    height: 0.66ch;
+  }
+  .vertical-slider::-moz-range-progress {
+    background: white;
+  }
+  .vertical-slider::-moz-range-thumb {
+    width: 4.25ch;
+    height: 1.75ch;
+    border: none;
+    border-radius: .25ch;
+    background: #e5e5ea;
+    cursor: pointer;
+  }
   .slider-value-bubble {
     position: relative;
     width: 4ch;
-    top: -7ch;
+    top: -8.5ch;
     right: 2ch;
     background: transparent;
     color: #5D5D5D;
