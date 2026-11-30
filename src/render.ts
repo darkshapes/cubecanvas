@@ -336,7 +336,7 @@ export function render(state: {
     }
 
     // Draw guidelines: lines from candidate center to shell walls along x and y.
-    ctx.strokeStyle = "rgba(167, 51, 37, 0.9)";
+    ctx.strokeStyle = "rgba(204,51,17, 0.9)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     // X axis lines

@@ -118,6 +118,19 @@
     pointer-events: none;
     user-select: none;
   }
+  #candidate-display {
+    position: absolute;
+    top: 10ch;
+    left: 1ch;
+    font-family: Helvetica, Lucida Sans, Arial, sans-serif;
+    font-size: 64px;
+    line-height: 1;
+    color: #5D5D5D;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
 </style>
 <canvas id="cube"></canvas>
 <div id="panel">
@@ -128,10 +141,11 @@
     <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="focal-value-display">24</div>
     <input type="range" class="vertical-slider" id="spin" min="0" max="1" step="0.01" value="0.15">
     <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="spin-value-display">0.15</div>
-  <label><input type="checkbox" id="debug" checked> debug</label>
+  <label><input type="checkbox" id="debug" unchecked> debug</label>
   <button id="reset">reset</button>
   </div>
 </div>
 <div id="crosshair"></div>
+  <div id="candidate-display"></div>
 <script type="module" src="/src/main.ts"></script>
 </html>

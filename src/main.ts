@@ -21,8 +21,9 @@ const config = (() => {
 const canvas = document.getElementById("cube") as HTMLCanvasElement | null;
 const ctx = canvas?.getContext("2d") ?? null;
 const crosshair = document.getElementById("crosshair") as HTMLDivElement;
+const candidateDisplay = document.getElementById("candidate-display") as HTMLDivElement;
 const overlay = document.createElement("div") as HTMLDivElement;
-overlay.style.cssText = "position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.6);color:#A73325;padding:4px 6px;font:10px monospace;pointer-events:none;user-select:none;";
+overlay.style.cssText = "position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.6);color:#ffb000;padding:4px 6px;font:10px monospace;pointer-events:none;user-select:none;";
 overlay.hidden = !config.debug;
 document.body.appendChild(overlay);
 
@@ -65,6 +66,8 @@ let isDragging = false;
 let frames = 0, lastFpsTime = 0, fps = 0;
 // Persisted depth index across pick list rebuilds
 let currentDepthIndex = 0;
+// Last text written to the candidate display (avoids redundant DOM writes)
+let lastCandidateText = "";
 
 // Preallocated scratch buffers (reused each frame)
 const rayScratch = { origin: new Float64Array(3), dir: new Float64Array(3) };
@@ -240,6 +243,17 @@ function frame(timestamp: number): void {
     );
   }
 
+  // Update the large candidate display (bottom-right), always visible
+  if (pickList) {
+    const candidate = pickList.count > 0 && pickList.depthIndex < pickList.count ? getPickedCell(pickList) : null;
+    const candidateText = candidate
+      ? `[${candidate.gx}, ${candidate.gy}, ${candidate.gz}]`
+      : "";
+    if (candidateText !== lastCandidateText) {
+      lastCandidateText = candidateText;
+      candidateDisplay.textContent = candidateText;
+    }
+  }
   requestAnimationFrame(frame);
 }
 
