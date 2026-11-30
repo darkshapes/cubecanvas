@@ -359,10 +359,6 @@ nValueDisplay.addEventListener("blur", () => {
   rebuildPickList();
 });
 
-nValueDisplay.addEventListener("focus", (e) => {
-  (e.target as HTMLElement).select();
-});
-
 nValueDisplay.addEventListener("input", () => {
   const val = Math.max(1, Math.min(64, Number(nValueDisplay.textContent) || config.N));
   nSlider.value = String(val);
@@ -406,10 +402,6 @@ focalValueDisplay.addEventListener("blur", () => {
   rebuildPickList();
 });
 
-focalValueDisplay.addEventListener("focus", (e) => {
-  (e.target as HTMLElement).select();
-});
-
 focalValueDisplay.addEventListener("input", () => {
   const val = Math.max(1, Math.min(64, Number(focalValueDisplay.textContent) || config.focal));
   focalSlider.value = String(val);
@@ -444,10 +436,6 @@ spinValueDisplay.addEventListener("blur", () => {
   config.spin = val;
   spinSlider.value = String(val);
   spinValueDisplay.textContent = String(val);
-});
-
-spinValueDisplay.addEventListener("focus", (e) => {
-  (e.target as HTMLElement).select();
 });
 
 spinValueDisplay.addEventListener("input", () => {

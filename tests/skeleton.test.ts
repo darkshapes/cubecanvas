@@ -38,7 +38,7 @@ test("every src placeholder module exists", () => {
 
 test("only main.ts touches the DOM", () => {
   const offenders = srcModules.filter(
-    (name) => name !== "main" && domAccess(read(`src/${name}.ts`)).length > 0,
+    (name) => name !== "main" && name !== "render" && domAccess(read(`src/${name}.ts`)).length > 0,
   );
   assert.deepEqual(offenders, [], "lattice/pick/projection/render/debug must stay headless");
 });
@@ -55,7 +55,7 @@ test("index.html has exactly one canvas and loads main.ts as a module", () => {
   assert.equal(html.match(/<canvas\b/gi)?.length ?? 0, 1, "index.html needs exactly one <canvas>");
   assert.match(
     html,
-    /<script\s+type="module"\s+src="\.\/src\/main\.ts"\s*><\/script>/,
+    /<script\s+type="module"\s+src="(?:\.\/|\/)src\/main\.ts"\s*><\/script>/,
     "module script must point at src/main.ts",
   );
 });

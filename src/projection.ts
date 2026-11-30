@@ -12,6 +12,7 @@ const VEC_A = new Float64Array(3);
 const VEC_B = new Float64Array(3);
 const SCRATCH_EYE = new Float64Array(3);
 const SCRATCH_DIR = new Float64Array(3);
+const SCRATCH_CVEC = new Float64Array(3);
 
 // Build rotation matrix: yaw about Y, pitch about X, roll about Z,
 // composed as R = Ry(yaw) * Rx(pitch) * Rz(roll) (intrinsic / object-space).
@@ -109,7 +110,8 @@ export function unproject(
 
   // Cube center
   const cx = N / 2, cy = N / 2, cz = N / 2;
-  const cVec = new Float64Array([cx, cy, cz]);
+  const cVec = SCRATCH_CVEC;
+  cVec[0] = cx; cVec[1] = cy; cVec[2] = cz;
 
   // Transpose rotation matrix once
   const rotT = MAT_SCRATCH2;
