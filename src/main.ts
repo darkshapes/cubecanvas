@@ -4,6 +4,7 @@ import { buildRay, createPickList, setDepthIndex, resetDepthIndex, getPickedCell
 import type { PickList } from "./pick.ts";
 import { render, isPointInNearPolygon } from "./render.ts";
 import { updateDebugOverlay } from "./debug.ts";
+import { createOrbitState, beginOrbit, updateOrbit } from "./orbit.ts";
 
 // Configuration state (from UI or query params)
 const config = (() => {
@@ -58,11 +59,7 @@ let rotation: Float64Array = new Float64Array(9);
 let yaw = 0, pitch = 0, roll = 0;
 let pickList: PickList | null = null;
 let cursorX = 0, cursorY = 0;
-let orbitAngleX = 0, orbitAngleY = 0;
-let isOrbiting = false;
-let orbitStartX = 0, orbitStartY = 0;
-let canOrbit = false;
-let isDragging = false;
+const orbit = createOrbitState();
 let frames = 0, lastFpsTime = 0, fps = 0;
 // Persisted depth index across pick list rebuilds
 let currentDepthIndex = 0;
@@ -184,6 +181,13 @@ function frame(timestamp: number): void {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
+  // Apply manual orbit rotation accumulated by drag movements since last frame
+  if (orbit.pending) {
+    yaw = orbit.yaw;
+    pitch = orbit.pitch;
+    roll = 0;
+    orbit.pending = false;
+  }
   // Update rotation from spin (rad/s)
   yaw += config.spin * (1/60); // assume 60fps for spin step
   updateRotation();
@@ -195,7 +199,7 @@ function frame(timestamp: number): void {
     const sy = cursorY - rect.top;
     screenPoint[0] = sx;
     screenPoint[1] = sy;
-    if (!isOrbiting) {
+    if (!orbit.orbiting) {
       rebuildPickList();
     }
   }
@@ -260,7 +264,7 @@ function frame(timestamp: number): void {
 // Input handling
 if (canvas) {
   canvas.addEventListener("click", (e) => {
-    if (isOrbiting) return; // ignore click if we just orbited
+    if (orbit.orbiting || orbit.movedSinceDown) return; // orbit drags never place a cell
     if (!pickList || pickList.count === 0) return;
     const cell = getPickedCell(pickList);
     if (!cell) return;
@@ -271,7 +275,7 @@ if (canvas) {
 
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    if (isOrbiting || !pickList || pickList.count === 0) return;
+    if (orbit.orbiting || !pickList || pickList.count === 0) return;
     let delta = 0;
     if (e.deltaY < 0) delta = 1;    // scroll up = move farther
     else if (e.deltaY > 0) delta = -1; // scroll down = move nearer
@@ -281,32 +285,18 @@ if (canvas) {
   }, { passive: false });
 
   canvas.addEventListener("pointerdown", (e) => {
-    isDragging = true;
+    beginOrbit(orbit, yaw, pitch);
+    updateOrbit(orbit, { action: "start", x: e.clientX, y: e.clientY });
     // Determine if starting outside the projected cube
-    if (canvas) {
-      const rect = canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-      canOrbit = !isInsideProjectedCube(sx, sy);
-    } else {
-      canOrbit = false;
-    }
-    isOrbiting = false;
-    orbitStartX = e.clientX;
-    orbitStartY = e.clientY;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    orbit.canOrbit = !isInsideProjectedCube(sx, sy);
   });
 
   canvas.addEventListener("pointermove", (e) => {
-    const dx = e.clientX - orbitStartX;
-    const dy = e.clientY - orbitStartY;
-    const dist = Math.hypot(dx, dy);
-    if (isDragging && canOrbit && dist > 3) {
-      isOrbiting = true;
-      orbitAngleY -= dx * 0.00002;
-      orbitAngleX -= dy * 0.00002;
-      yaw = orbitAngleY;
-      pitch = orbitAngleX;
-      roll = 0;
+    if (orbit.dragging) {
+      updateOrbit(orbit, { action: "move", x: e.clientX, y: e.clientY });
     }
     // Update cursor position for pick list
     cursorX = e.clientX;
@@ -314,8 +304,7 @@ if (canvas) {
   });
 
   canvas.addEventListener("pointerup", () => {
-    isDragging = false;
-    isOrbiting = false;
+    updateOrbit(orbit, { action: "end" });
   });
 }
 

@@ -38,6 +38,7 @@ Your browser should then open automatically to `http://localhost:5173`.
 ### Disclosure
 
 Code assisted using :<br>
+[ggml-org/Qwen3.8-27B-GGUF](https://hf.co/ggml-org/Qwen3.8-27B-GGUF)<br>
 [prism-ml/Ternary-Bonsai-2.5-27B-GGUF](https://hf.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF)<br>
 [exdysa/MiniMax-M2.7-REAP-139B-A10B-GGUF](https://hf.co/exdysa/MiniMax-M2.7-REAP-139B-A10B-GGUF)<br>
 [exdysa/Step-3.5-Flash-REAP-121B-A11B-GGUF-MXFP4](https://hf.co/exdysa/Step-3.5-Flash-REAP-121B-A11B-GGUF-MXFP4)<br>
