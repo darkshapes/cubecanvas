@@ -35,6 +35,50 @@ Your browser should then open automatically to `http://localhost:5173`.
 - Clicking the _debug_ button displays statistic information at the top right.
 - Clicking _reset_ returns all lattice and navigation settings to the default.
 
+### Sync with the local server
+
+cubecanvas can mirror its placed cubes against a separate local server. The
+server is the **source of truth**: every window that connects shows the same
+state, and a change in one window appears in the others.
+
+```bash
+npm run server        # start the local server on http://localhost:8787
+npx vite              # start the page on http://localhost:5173
+```
+
+The page connects automatically. Connection state (`server=on|off|connecting`)
+shows in the _debug_ overlay (top right, toggle with `g`).
+
+Query parameters (append to the page URL):
+
+- `?server=<url>` — connect to that server, e.g. `?server=localhost:9000`.
+- `?server=off` — run fully offline (no server).
+
+Server options (environment variables):
+
+- `CUBECANVAS_PORT` — listen port (default `8787`).
+- `CUBECANVAS_DATA` — file to persist the cube state to (JSON, debounced).
+
+#### Wire format
+
+`POST /op` :
+`GET /stream` :
+`GET /state` :
+
+```jsonc
+// client -> server
+{ "op": "toggle", "x": 3, "y": 4, "z": 5 }   // place/remove a cube
+{ "op": "reset" }                              // clear all cubes
+{ "op": "setN", "n": 32 }                      // resize the lattice (clears cubes)
+{ "op": "sync" }                               // request a resync
+
+// server -> client (after every op, and on connect)
+{ "type": "state", "revision": 7, "n": 32, "cells": [[0, 0, 0], [3, 4, 5]] }
+```
+
+`cells` is the set of placed cubes as `[x, y, z]` coordinates
+`revision` increases with every change.
+
 ### Disclosure
 
 Code assisted using :<br>

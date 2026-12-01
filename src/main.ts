@@ -5,6 +5,8 @@ import type { PickList } from "./pick.ts";
 import { render, isPointInNearPolygon } from "./render.ts";
 import { updateDebugOverlay } from "./debug.ts";
 import { createOrbitState, beginOrbit, updateOrbit } from "./orbit.ts";
+import { createStateClient, type StateClient } from "./client.ts";
+import { applyStateToLattice, type StateMessage } from "./protocol.ts";
 
 // Configuration state (from UI or query params)
 const config = (() => {
@@ -15,6 +17,15 @@ const config = (() => {
     spin: Math.max(0, Number(params.get("spin")) || 0.02),
     debug: params.has("debug") ? !(params.get("debug")?.startsWith("0") ?? false) : false,
     orbitOnDrag: !params.has("orbitOnDrag") || !(params.get("orbitOnDrag")?.startsWith("0") ?? false),
+    // Local server to sync placed cubes against. `?server=` overrides the URL,
+    // `?server=off` (or `0`) disables the connection entirely.
+    server: (() => {
+      let url = params.get("server");
+      if (url === null) return "http://localhost:8787";
+      if (url === "" || url === "off" || url === "0") return null;
+      if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = "http://" + url;
+      return url;
+    })(),
   };
 })();
 
@@ -65,6 +76,66 @@ let frames = 0, lastFpsTime = 0, fps = 0;
 let currentDepthIndex = 0;
 // Last text written to the candidate display (avoids redundant DOM writes)
 let lastCandidateText = "";
+
+// Server connection for syncing placed cubes. Null when `?server=off`.
+let client: StateClient | null = null;
+let serverConnected = false;
+const serverDot = document.getElementById("server-dot") as HTMLElement | null;
+
+// Reflect connection state in the control-panel dot.
+function updateServerDot(): void {
+  if (!serverDot) return;
+  const state = config.server === null ? "off" : serverConnected ? "on" : "connecting";
+  serverDot.classList.toggle("on", state === "on");
+  serverDot.classList.toggle("off", state === "off");
+  serverDot.title = "server: " + state;
+}
+
+// Apply a server state snapshot to the lattice. If the size differs, rebuild
+// the lattice (and the N-dependent config) first, then apply.
+function applyServerState(msg: StateMessage): void {
+  if (msg.n !== lattice.N) {
+    config.N = msg.n;
+    nSlider.value = String(msg.n);
+    nValueDisplay.textContent = String(msg.n);
+    updateSliderTrackFill(nSlider, msg.n, 1, 64);
+    lattice = createLattice(msg.n);
+    f = clampFocal(config.focal, lattice.N);
+    scale = computeScale();
+  }
+  applyStateToLattice(lattice, msg);
+  currentDepthIndex = Math.max(0, Math.min(currentDepthIndex, Math.max(0, pickList?.count ?? 0) - 1));
+  rebuildPickList();
+}
+
+// Rebuild the local lattice (drops all cells) and refresh the N-dependent
+// config. Used by the local N control and the reset actions.
+function rebuildLocalLattice(n: number): void {
+  config.N = n;
+  nSlider.value = String(n);
+  nValueDisplay.textContent = String(n);
+  updateSliderTrackFill(nSlider, n, 1, 64);
+  lattice = createLattice(n);
+  f = clampFocal(config.focal, lattice.N);
+  scale = computeScale();
+  rebuildPickList();
+}
+
+// Establish the connection (if enabled). The server is the source of truth:
+// the first snapshot it sends replaces the local lattice.
+function connectToServer(): void {
+  if (config.server === null) return;
+  client = createStateClient({ base: config.server });
+  client.onState((msg) => applyServerState(msg));
+  client.onStatus((connected) => {
+    serverConnected = connected;
+    updateServerDot();
+  });
+  client.connect();
+}
+connectToServer();
+updateServerDot();
+window.addEventListener("beforeunload", () => client?.disconnect());
 
 // Preallocated scratch buffers (reused each frame)
 const rayScratch = { origin: new Float64Array(3), dir: new Float64Array(3) };
@@ -243,7 +314,8 @@ function frame(timestamp: number): void {
       candidate?.gz ?? null,
       pickList.depthIndex,
       pickList.count,
-      fps
+      fps,
+      config.server === null ? "off" : (serverConnected ? "on" : "connecting")
     );
   }
 
@@ -271,6 +343,7 @@ if (canvas) {
     const { gx, gy, gz } = cell;
     const newState = lattice.toggle(gx, gy, gz);
     console.log(`Toggled (${gx},${gy},${gz}) → ${newState}`);
+    client?.send({ op: "toggle", x: gx, y: gy, z: gz });
   });
 
   canvas.addEventListener("wheel", (e) => {
@@ -319,14 +392,8 @@ nSlider.addEventListener("input", () => {
 
 nSlider.addEventListener("change", () => {
   const val = Math.max(1, Number(nSlider.value) || config.N);
-  config.N = val;
-  nValueDisplay.textContent = String(val);
-  updateSliderTrackFill(nSlider, val, 1, 64);
-  // Rebuild lattice
-  lattice = createLattice(val);
-  f = clampFocal(config.focal, lattice.N);
-  scale = computeScale();
-  rebuildPickList();
+  rebuildLocalLattice(val);
+  client?.send({ op: "setN", n: val });
 });
 
 nValueDisplay.addEventListener("keydown", (e) => {
@@ -338,14 +405,8 @@ nValueDisplay.addEventListener("keydown", (e) => {
 
 nValueDisplay.addEventListener("blur", () => {
   let val = Math.max(1, Math.min(64, Number(nValueDisplay.textContent) || config.N));
-  config.N = val;
-  nSlider.value = String(val);
-  nValueDisplay.textContent = String(val);
-  // Rebuild lattice
-  lattice = createLattice(val);
-  f = clampFocal(config.focal, lattice.N);
-  scale = computeScale();
-  rebuildPickList();
+  rebuildLocalLattice(val);
+  client?.send({ op: "setN", n: val });
 });
 
 nValueDisplay.addEventListener("input", () => {
@@ -465,6 +526,8 @@ resetButton.addEventListener("click", () => {
   f = clampFocal(config.focal, lattice.N);
   scale = computeScale();
   rebuildPickList();
+  // Server-authoritative: resetting N to the default also clears cells there.
+  client?.send({ op: "setN", n: defaults.N });
 });
 
 // Keyboard shortcuts
@@ -478,6 +541,7 @@ window.addEventListener("keydown", (e) => {
     f = clampFocal(config.focal, lattice.N);
     scale = computeScale();
     rebuildPickList();
+    client?.send({ op: "reset" });
   }
 });
 

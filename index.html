@@ -131,6 +131,17 @@
     pointer-events: none;
     user-select: none;
   }
+  #server-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #f5a623; /* connecting */
+    box-shadow: 0 0 4px rgba(245, 166, 35, 0.6);
+    margin-left: 4px;
+  }
+  #server-dot.on { background: #4cd964; box-shadow: 0 0 4px rgba(76, 217, 100, 0.6); }
+  #server-dot.off { background: #6a6a6a; box-shadow: none; }
 </style>
 <canvas id="cube"></canvas>
 <div id="panel">
@@ -143,6 +154,7 @@
     <div class="slider-value-bubble" contenteditable="true" spellcheck="false" id="spin-value-display">0.15</div>
   <label><input type="checkbox" id="debug" unchecked> debug</label>
   <button id="reset">reset</button>
+  <span id="server-dot" title="server: connecting"></span>
   </div>
 </div>
 <div id="crosshair"></div>

@@ -11,7 +11,8 @@ export function updateDebugOverlay(
   candidateGz: number | null,
   depthIndex: number,
   depthCount: number,
-  fps: number
+  fps: number,
+  serverStatus: "on" | "off" | "connecting"
 ): void {
   const parts: string[] = [];
   parts.push(`N=${N}`);
@@ -24,5 +25,6 @@ export function updateDebugOverlay(
   }
   parts.push(`depth=${depthIndex}/${depthCount}`);
   parts.push(`fps=${fps.toFixed(1)}`);
+  parts.push(`server=${serverStatus}`);
   overlay.textContent = parts.join(' ');
 }
