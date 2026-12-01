@@ -35,35 +35,30 @@ Your browser should then open automatically to `http://localhost:5173`.
 - Clicking the _debug_ button displays statistic information at the top right.
 - Clicking _reset_ returns all lattice and navigation settings to the default.
 
-### Sync with the local server
-
-cubecanvas can mirror its placed cubes against a separate local server. The
-server is the **source of truth**: every window that connects shows the same
-state, and a change in one window appears in the others.
+### Server
 
 ```bash
-npm run server        # start the local server on http://localhost:8787
-npx vite              # start the page on http://localhost:5173
+npm run server
 ```
 
-The page connects automatically. Connection state (`server=on|off|connecting`)
-shows in the _debug_ overlay (top right, toggle with `g`).
+Service is located at http://localhost:8787
 
-Query parameters (append to the page URL):
+### Parameters
+
+URL options for the UI:
 
 - `?server=<url>` — connect to that server, e.g. `?server=localhost:9000`.
 - `?server=off` — run fully offline (no server).
 
-Server options (environment variables):
+Environment variables for the server:
 
 - `CUBECANVAS_PORT` — listen port (default `8787`).
-- `CUBECANVAS_DATA` — file to persist the cube state to (JSON, debounced).
+- `CUBECANVAS_DATA` — file to persist the cube state to in JSON.
+- `POST /op` :
+- `GET /stream` :
+- `GET /state` :
 
-#### Wire format
-
-`POST /op` :
-`GET /stream` :
-`GET /state` :
+JSON Syntax for the server:
 
 ```jsonc
 // client -> server
