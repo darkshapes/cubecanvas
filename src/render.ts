@@ -336,7 +336,9 @@ export function render(state: {
     }
 
     // Draw guidelines: lines from candidate center to shell walls along x, y, and z.
-    ctx.strokeStyle = "rgba(204,51,17, 0.9)";
+    // Green when a click would place (cell is empty), red when it would erase (cell is occupied).
+    const candidateOccupied = occupied[(gz * N + gy) * N + gx] === 1;
+    ctx.strokeStyle = candidateOccupied ? "rgba(204,51,17,0.9)" : "rgba(0,153,136,0.9)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     // X axis lines
