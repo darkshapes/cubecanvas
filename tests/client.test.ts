@@ -134,12 +134,12 @@ test("client forwards local operations to the server", async () => {
   client.connect();
   await tick(5);
 
-  client.send({ op: "toggle", x: 2, y: 3, z: 4 });
+  client.send({ op: "place", cell: [2, 3, 4] });
   client.send({ op: "reset" });
   await tick(5);
 
   deepEqual(fake.sent, [
-    { base: "http://base", op: { op: "toggle", x: 2, y: 3, z: 4 } },
+    { base: "http://base", op: { op: "place", cell: [2, 3, 4] } },
     { base: "http://base", op: { op: "reset" } },
   ]);
   client.disconnect();

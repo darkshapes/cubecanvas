@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { cubeCanvasServer } from './src/vite-plugin.ts'
+import { cubeCanvasServer } from './src/server/vite-plugin.ts'
 
 export default defineConfig({
   root: '.',

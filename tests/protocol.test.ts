@@ -1,6 +1,6 @@
 import { strictEqual, deepEqual } from "node:assert";
 import { test } from "node:test";
-import { createLattice } from "../src/lattice.ts";
+import { createLattice } from "../src/interface/lattice.ts";
 import {
   parseOp,
   encodeOp,
@@ -17,7 +17,8 @@ import {
 test("parseOp accepts every valid operation", () => {
   deepEqual(parseOp({ op: "sync" }), { op: "sync" });
   deepEqual(parseOp({ op: "reset" }), { op: "reset" });
-  deepEqual(parseOp({ op: "toggle", x: 0, y: 3, z: 15 }), { op: "toggle", x: 0, y: 3, z: 15 });
+  deepEqual(parseOp({ op: "place", cell: [0, 3, 15] }), { op: "place", cell: [0, 3, 15] });
+  deepEqual(parseOp({ op: "erase", cell: [2, 3, 4] }), { op: "erase", cell: [2, 3, 4] });
   deepEqual(parseOp({ op: "setN", n: 32 }), { op: "setN", n: 32 });
 });
 
@@ -26,9 +27,13 @@ test("parseOp rejects malformed input without throwing", () => {
   strictEqual(parseOp("toggle"), null);
   strictEqual(parseOp({}), null);
   strictEqual(parseOp({ op: "nope" }), null);
-  strictEqual(parseOp({ op: "toggle", x: 0, y: 0 }), null); // missing z
-  strictEqual(parseOp({ op: "toggle", x: 1.5, y: 0, z: 0 }), null); // non-integer
-  strictEqual(parseOp({ op: "toggle", x: -1, y: 0, z: 0 }), null); // negative
+  strictEqual(parseOp({ op: "toggle", x: 0, y: 0, z: 0 }), null); // legacy op is gone
+  strictEqual(parseOp({ op: "place" }), null); // missing cell
+  strictEqual(parseOp({ op: "place", cell: [0, 0] }), null); // 2-tuple
+  strictEqual(parseOp({ op: "place", cell: [0, 0, 0, 0] }), null); // 4-tuple
+  strictEqual(parseOp({ op: "place", cell: [1.5, 0, 0] }), null); // non-integer
+  strictEqual(parseOp({ op: "place", cell: [-1, 0, 0] }), null); // negative
+  strictEqual(parseOp({ op: "erase", cell: "nope" }), null);
   strictEqual(parseOp({ op: "setN", n: 0 }), null);
   strictEqual(parseOp({ op: "setN", n: 2.5 }), null);
 });
@@ -37,7 +42,8 @@ test("encodeOp round-trips through parseOp", () => {
   const ops: ClientOp[] = [
     { op: "sync" },
     { op: "reset" },
-    { op: "toggle", x: 5, y: 6, z: 7 },
+    { op: "place", cell: [5, 6, 7] },
+    { op: "erase", cell: [5, 6, 7] },
     { op: "setN", n: 48 },
   ];
   for (const op of ops) {

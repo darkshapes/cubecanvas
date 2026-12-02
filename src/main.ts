@@ -1,10 +1,10 @@
-import { createLattice } from "./lattice.ts";
+import { createLattice } from "./interface/lattice.ts";
 import { buildRotation, project, unproject, fitScale, clampFocal } from "./projection.ts";
 import { buildRay, createPickList, setDepthIndex, resetDepthIndex, getPickedCell } from "./pick.ts";
 import type { PickList } from "./pick.ts";
 import { render, isPointInNearPolygon } from "./render.ts";
 import { updateDebugOverlay } from "./debug.ts";
-import { createOrbitState, beginOrbit, updateOrbit } from "./orbit.ts";
+import { createOrbitState, beginOrbit, updateOrbit } from "./interface/orbit.ts";
 import { createStateClient, type StateClient } from "./client.ts";
 import { applyStateToLattice, type StateMessage } from "./protocol.ts";
 
@@ -22,7 +22,7 @@ const config = (() => {
     server: (() => {
       let url = params.get("server");
       // Default to same-origin: the Vite dev server mounts the state
-      // endpoints (see vite-plugin.ts); `?server=<url>` overrides it.
+      // endpoints (see src/server/vite-plugin.ts); `?server=<url>` overrides it.
       if (url === null) return window.location.origin;
       if (url === "" || url === "off" || url === "0") return null;
       if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = "http://" + url;
@@ -345,7 +345,7 @@ if (canvas) {
     const { gx, gy, gz } = cell;
     const newState = lattice.toggle(gx, gy, gz);
     console.log(`Toggled (${gx},${gy},${gz}) → ${newState}`);
-    client?.send({ op: "toggle", x: gx, y: gy, z: gz });
+    client?.send(newState === 1 ? { op: "place", cell: [gx, gy, gz] } : { op: "erase", cell: [gx, gy, gz] });
   });
 
   canvas.addEventListener("wheel", (e) => {

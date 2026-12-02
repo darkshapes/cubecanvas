@@ -3,7 +3,7 @@
 // The pure state machine (createServerState / applyServerOp / ...) and the
 // request router (createRouter) have no open sockets and are tested headless
 // with mock request/response objects. createServer() binds node:http;
-// runServer() is the CLI entry point (node src/server.ts).
+// runServer() is the CLI entry point (node src/server/server.ts).
 //
 // Protocol (see src/protocol.ts):
 //   POST /op     body = a ClientOp            -> 200 { "ok": true }
@@ -19,7 +19,7 @@ import http from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync, writeFileSync, existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createLattice } from "./lattice.ts";
+import { createLattice } from "../interface/lattice.ts";
 import {
   parseOp,
   encodeState,
@@ -27,7 +27,7 @@ import {
   type LatticeLike,
   type ClientOp,
   type StateMessage,
-} from "./protocol.ts";
+} from "../protocol.ts";
 
 export interface ServerState {
   N: number;
@@ -78,7 +78,7 @@ function rebuild(state: ServerState, N: number): void {
   state.occupied = lat.occupied;
 }
 
-// Apply a client operation. Out-of-bounds toggles and malformed ops are
+// Apply a client operation. Out-of-bounds cells and malformed ops are
 // ignored (no revision bump, no broadcast). Returns the new revision.
 export function applyServerOp(state: ServerState, op: ClientOp | null): number {
   if (op === null) return state.revision;
@@ -88,11 +88,12 @@ export function applyServerOp(state: ServerState, op: ClientOp | null): number {
     case "reset":
       state.occupied.fill(0);
       break;
-    case "toggle": {
-      const { x, y, z } = op;
+    case "place":
+    case "erase": {
+      const [x, y, z] = op.cell;
       if (x < 0 || y < 0 || z < 0 || x >= state.N || y >= state.N || z >= state.N) return state.revision;
       const i = (z * state.N + y) * state.N + x;
-      state.occupied[i] = state.occupied[i] ? 0 : 1;
+      state.occupied[i] = op.op === "place" ? 1 : 0;
       break;
     }
     case "setN":
@@ -326,7 +327,7 @@ export function createServer(opts: CreateServerOptions = {}): Promise<ServerHand
   });
 }
 
-// CLI entry: node src/server.ts
+// CLI entry: node src/server/server.ts
 export async function runServer(): Promise<void> {
   const port = Number(process.env.CUBECANVAS_PORT ?? DEFAULT_PORT);
   const filePath = process.env.CUBECANVAS_DATA;
