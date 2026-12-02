@@ -19,7 +19,7 @@ import http from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync, writeFileSync, existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createLattice } from "../lattice.ts";
+import { createLattice } from "../interface/lattice.ts";
 import {
   parseOp,
   encodeState,

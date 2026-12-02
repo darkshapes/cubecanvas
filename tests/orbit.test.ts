@@ -6,7 +6,7 @@ import {
   updateOrbit,
   ORBIT_THRESHOLD_PX,
   ORBIT_RAD_PER_PX,
-} from "../src/orbit.ts";
+} from "../src/interface/orbit.ts";
 
 const k = ORBIT_RAD_PER_PX; // radians per pixel
 

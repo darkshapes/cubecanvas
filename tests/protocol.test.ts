@@ -1,6 +1,6 @@
 import { strictEqual, deepEqual } from "node:assert";
 import { test } from "node:test";
-import { createLattice } from "../src/lattice.ts";
+import { createLattice } from "../src/interface/lattice.ts";
 import {
   parseOp,
   encodeOp,

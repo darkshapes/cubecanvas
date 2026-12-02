@@ -11,8 +11,9 @@ const read = (rel: string): string => readFileSync(projectRoot + rel, "utf8");
 const runOutput = (run: { stdout?: string; stderr?: string }): string =>
   `${run.stdout ?? ""}${run.stderr ?? ""}`;
 
-const srcModules = ["lattice", "pick", "projection", "render", "main", "debug"];
-const emptyPlaceholder = "src/lattice.ts";
+// lattice/orbit live in src/interface; the rest stay at the src root.
+const srcModules = ["pick", "projection", "render", "main", "debug"];
+const emptyPlaceholder = "src/projection.ts";
 
 // Matches a real member access, not the word inside a comment or a string.
 const domAccess = (source: string): string[] =>
@@ -37,10 +38,13 @@ test("every src placeholder module exists", () => {
 });
 
 test("only main.ts touches the DOM", () => {
-  const offenders = srcModules.filter(
-    (name) => name !== "main" && name !== "render" && domAccess(read(`src/${name}.ts`)).length > 0,
-  );
-  assert.deepEqual(offenders, [], "lattice/pick/projection/render/debug must stay headless");
+  const headless = [
+    ...srcModules.filter((name) => name !== "main" && name !== "render"),
+    "interface/lattice",
+    "interface/orbit",
+  ];
+  const offenders = headless.filter((name) => domAccess(read(`src/${name}.ts`)).length > 0);
+  assert.deepEqual(offenders, [], "interface/projection/debug modules must stay headless");
 });
 
 test("no module imports main.ts", () => {

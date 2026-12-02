@@ -1,10 +1,10 @@
-import { createLattice } from "./lattice.ts";
+import { createLattice } from "./interface/lattice.ts";
 import { buildRotation, project, unproject, fitScale, clampFocal } from "./projection.ts";
 import { buildRay, createPickList, setDepthIndex, resetDepthIndex, getPickedCell } from "./pick.ts";
 import type { PickList } from "./pick.ts";
 import { render, isPointInNearPolygon } from "./render.ts";
 import { updateDebugOverlay } from "./debug.ts";
-import { createOrbitState, beginOrbit, updateOrbit } from "./orbit.ts";
+import { createOrbitState, beginOrbit, updateOrbit } from "./interface/orbit.ts";
 import { createStateClient, type StateClient } from "./client.ts";
 import { applyStateToLattice, type StateMessage } from "./protocol.ts";
 
