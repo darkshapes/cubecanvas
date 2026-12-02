@@ -3,7 +3,7 @@
 // The pure state machine (createServerState / applyServerOp / ...) and the
 // request router (createRouter) have no open sockets and are tested headless
 // with mock request/response objects. createServer() binds node:http;
-// runServer() is the CLI entry point (node src/server.ts).
+// runServer() is the CLI entry point (node src/server/server.ts).
 //
 // Protocol (see src/protocol.ts):
 //   POST /op     body = a ClientOp            -> 200 { "ok": true }
@@ -19,7 +19,7 @@ import http from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync, writeFileSync, existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createLattice } from "./lattice.ts";
+import { createLattice } from "../lattice.ts";
 import {
   parseOp,
   encodeState,
@@ -27,7 +27,7 @@ import {
   type LatticeLike,
   type ClientOp,
   type StateMessage,
-} from "./protocol.ts";
+} from "../protocol.ts";
 
 export interface ServerState {
   N: number;
@@ -327,7 +327,7 @@ export function createServer(opts: CreateServerOptions = {}): Promise<ServerHand
   });
 }
 
-// CLI entry: node src/server.ts
+// CLI entry: node src/server/server.ts
 export async function runServer(): Promise<void> {
   const port = Number(process.env.CUBECANVAS_PORT ?? DEFAULT_PORT);
   const filePath = process.env.CUBECANVAS_DATA;

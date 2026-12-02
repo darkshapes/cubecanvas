@@ -10,7 +10,7 @@ import {
   createRouter,
   type ReqLike,
   type ResLike,
-} from "../src/server.ts";
+} from "../src/server/server.ts";
 
 // --- pure state machine ---
 

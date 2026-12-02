@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { strictEqual, deepEqual } from "node:assert";
 import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createServer, createServerState } from "../src/server.ts";
+import { createServer, createServerState } from "../src/server/server.ts";
 import { createStateClient } from "../src/client.ts";
 
 test("real round trip: server + fetch transport", async (t) => {
