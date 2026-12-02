@@ -21,26 +21,38 @@ test("fresh state is hollow at the requested size", () => {
   deepEqual(stateMessage(s), { type: "state", revision: 0, n: 8, cells: [] });
 });
 
-test("toggle places a cell, bumps the revision, and broadcasts", () => {
+test("place adds a cell, erase removes it; both bump the revision and broadcast", () => {
   const s = createServerState(16);
   const seen: number[] = [];
   subscribe(s, (m) => seen.push(m.revision));
 
-  const r1 = applyServerOp(s, { op: "toggle", x: 1, y: 2, z: 3 });
+  const r1 = applyServerOp(s, { op: "place", cell: [1, 2, 3] });
   strictEqual(r1, 1);
   deepEqual(stateMessage(s).cells, [[1, 2, 3]]);
 
-  const r2 = applyServerOp(s, { op: "toggle", x: 1, y: 2, z: 3 });
+  const r2 = applyServerOp(s, { op: "erase", cell: [1, 2, 3] });
   strictEqual(r2, 2);
   deepEqual(stateMessage(s).cells, []);
 
   deepEqual(seen, [1, 2]);
 });
 
+test("place is idempotent; erase on an empty cell is a no-op state-wise", () => {
+  const s = createServerState(16);
+  applyServerOp(s, { op: "place", cell: [4, 4, 4] });
+  applyServerOp(s, { op: "place", cell: [4, 4, 4] });
+  deepEqual(stateMessage(s).cells, [[4, 4, 4]]);
+  strictEqual(s.revision, 2);
+
+  applyServerOp(s, { op: "erase", cell: [0, 0, 0] });
+  deepEqual(stateMessage(s).cells, [[4, 4, 4]]);
+  strictEqual(s.revision, 3);
+});
+
 test("reset clears all cells", () => {
   const s = createServerState(16);
-  applyServerOp(s, { op: "toggle", x: 0, y: 0, z: 0 });
-  applyServerOp(s, { op: "toggle", x: 5, y: 5, z: 5 });
+  applyServerOp(s, { op: "place", cell: [0, 0, 0] });
+  applyServerOp(s, { op: "place", cell: [5, 5, 5] });
   applyServerOp(s, { op: "reset" });
   deepEqual(stateMessage(s).cells, []);
   strictEqual(s.revision, 3);
@@ -48,19 +60,19 @@ test("reset clears all cells", () => {
 
 test("setN changes the size and drops all cells", () => {
   const s = createServerState(16);
-  applyServerOp(s, { op: "toggle", x: 0, y: 0, z: 0 });
+  applyServerOp(s, { op: "place", cell: [0, 0, 0] });
   applyServerOp(s, { op: "setN", n: 32 });
   strictEqual(s.N, 32);
   strictEqual(s.occupied.length, 32 * 32 * 32);
   deepEqual(stateMessage(s).cells, []);
 });
 
-test("out-of-bounds toggle is ignored (no revision bump, no broadcast)", () => {
+test("out-of-bounds place/erase is ignored (no revision bump, no broadcast)", () => {
   const s = createServerState(4);
   const seen: number[] = [];
   subscribe(s, (m) => seen.push(m.revision));
   const before = s.revision;
-  const r = applyServerOp(s, { op: "toggle", x: 99, y: 0, z: 0 });
+  const r = applyServerOp(s, { op: "place", cell: [99, 0, 0] });
   strictEqual(r, before);
   deepEqual(seen, []);
   deepEqual(stateMessage(s).cells, []);
@@ -87,9 +99,9 @@ test("multiple listeners all receive the snapshot; unsubscribe works", () => {
   const unA = subscribe(s, (m) => a.push(m.revision));
   subscribe(s, (m) => b.push(m.revision));
 
-  applyServerOp(s, { op: "toggle", x: 0, y: 0, z: 0 });
+  applyServerOp(s, { op: "place", cell: [0, 0, 0] });
   unA();
-  applyServerOp(s, { op: "toggle", x: 1, y: 0, z: 0 });
+  applyServerOp(s, { op: "place", cell: [1, 0, 0] });
 
   deepEqual(a, [1]);
   deepEqual(b, [1, 2]);
@@ -99,8 +111,8 @@ test("multiple listeners all receive the snapshot; unsubscribe works", () => {
 
 test("serializeState / loadStateFromJSON round-trips", () => {
   const s = createServerState(16);
-  applyServerOp(s, { op: "toggle", x: 0, y: 0, z: 0 });
-  applyServerOp(s, { op: "toggle", x: 15, y: 3, z: 7 });
+  applyServerOp(s, { op: "place", cell: [0, 0, 0] });
+  applyServerOp(s, { op: "place", cell: [15, 3, 7] });
   const json = serializeState(s);
 
   const loaded = loadStateFromJSON(json);
@@ -175,7 +187,7 @@ function makeRouter() {
 test("POST /op applies an op, schedules a save, and answers ok with CORS", () => {
   const { state, handler, saveCount } = makeRouter();
   const res = mockRes();
-  const req = mockReq("POST", "/op", JSON.stringify({ op: "toggle", x: 4, y: 5, z: 6 }));
+  const req = mockReq("POST", "/op", JSON.stringify({ op: "place", cell: [4, 5, 6] }));
   handler(req, res);
   req.post();
 
@@ -200,7 +212,7 @@ test("POST /op with a malformed body answers 400 and changes nothing", () => {
 
 test("GET /state returns the snapshot as JSON with CORS", () => {
   const { state, handler } = makeRouter();
-  applyServerOp(state, { op: "toggle", x: 1, y: 1, z: 1 });
+  applyServerOp(state, { op: "place", cell: [1, 1, 1] });
   const res = mockRes();
   handler(mockReq("GET", "/state"), res);
 
@@ -213,7 +225,7 @@ test("GET /state returns the snapshot as JSON with CORS", () => {
 
 test("GET /api and GET / return the status JSON with CORS", () => {
   const { state, handler } = makeRouter();
-  applyServerOp(state, { op: "toggle", x: 1, y: 1, z: 1 });
+  applyServerOp(state, { op: "place", cell: [1, 1, 1] });
   for (const url of ["/api", "/"]) {
     const res = mockRes();
     handler(mockReq("GET", url), res);
@@ -243,7 +255,7 @@ test("GET /stream opens SSE, sends the initial snapshot, and tracks the client",
 
   // a subsequent op broadcasts to the open client
   const before = res.body.length;
-  applyServerOp(state, { op: "toggle", x: 2, y: 2, z: 2 });
+  applyServerOp(state, { op: "place", cell: [2, 2, 2] });
   strictEqual(res.body.length > before, true, "broadcast appended");
 
   // closing the request removes the client

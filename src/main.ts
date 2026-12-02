@@ -345,7 +345,7 @@ if (canvas) {
     const { gx, gy, gz } = cell;
     const newState = lattice.toggle(gx, gy, gz);
     console.log(`Toggled (${gx},${gy},${gz}) → ${newState}`);
-    client?.send({ op: "toggle", x: gx, y: gy, z: gz });
+    client?.send(newState === 1 ? { op: "place", cell: [gx, gy, gz] } : { op: "erase", cell: [gx, gy, gz] });
   });
 
   canvas.addEventListener("wheel", (e) => {

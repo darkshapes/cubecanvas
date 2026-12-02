@@ -78,7 +78,7 @@ function rebuild(state: ServerState, N: number): void {
   state.occupied = lat.occupied;
 }
 
-// Apply a client operation. Out-of-bounds toggles and malformed ops are
+// Apply a client operation. Out-of-bounds cells and malformed ops are
 // ignored (no revision bump, no broadcast). Returns the new revision.
 export function applyServerOp(state: ServerState, op: ClientOp | null): number {
   if (op === null) return state.revision;
@@ -88,11 +88,12 @@ export function applyServerOp(state: ServerState, op: ClientOp | null): number {
     case "reset":
       state.occupied.fill(0);
       break;
-    case "toggle": {
-      const { x, y, z } = op;
+    case "place":
+    case "erase": {
+      const [x, y, z] = op.cell;
       if (x < 0 || y < 0 || z < 0 || x >= state.N || y >= state.N || z >= state.N) return state.revision;
       const i = (z * state.N + y) * state.N + x;
-      state.occupied[i] = state.occupied[i] ? 0 : 1;
+      state.occupied[i] = op.op === "place" ? 1 : 0;
       break;
     }
     case "setN":

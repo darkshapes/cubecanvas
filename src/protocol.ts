@@ -14,10 +14,11 @@ export interface LatticeLike {
   inBounds: (gx: number, gy: number, gz: number) => boolean;
 }
 
-// Client -> server. `x`,`y`,`z` are lattice coordinates in [0, N).
+// Client -> server. `cell` is an [x, y, z] coordinate in [0, N), like `cells`.
 export type ClientOp =
   | { op: "sync" }
-  | { op: "toggle"; x: number; y: number; z: number }
+  | { op: "place"; cell: [number, number, number] }
+  | { op: "erase"; cell: [number, number, number] }
   | { op: "reset" }
   | { op: "setN"; n: number };
 
@@ -47,14 +48,17 @@ export function parseOp(value: unknown): ClientOp | null {
       return { op: "sync" };
     case "reset":
       return { op: "reset" };
-    case "toggle": {
-      const x = value.x;
-      const y = value.y;
-      const z = value.z;
+    case "place":
+    case "erase": {
+      const cell = value.cell;
+      if (!Array.isArray(cell) || cell.length !== 3) return null;
+      const x = cell[0];
+      const y = cell[1];
+      const z = cell[2];
       if (!asNumber(x) || !asNumber(y) || !asNumber(z)) return null;
       if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z)) return null;
       if (x < 0 || y < 0 || z < 0) return null;
-      return { op: "toggle", x, y, z };
+      return { op: value.op, cell: [x, y, z] };
     }
     case "setN": {
       const n = value.n;

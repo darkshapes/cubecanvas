@@ -48,17 +48,18 @@ test("real round trip: server + fetch transport", async (t) => {
     deepEqual(latest!.cells, [], "initial snapshot is hollow");
 
     // Place a cube through the live client; the server echoes it back.
-    client.send({ op: "toggle", x: 3, y: 4, z: 5 });
+    client.send({ op: "place", cell: [3, 4, 5] });
     await waitFor(() => latest !== null && latest.cells.length === 1, 2000);
     deepEqual(latest!.cells, [[3, 4, 5]]);
 
     // A second toggle removes it.
-    client.send({ op: "toggle", x: 3, y: 4, z: 5 });
+    // Erasing the same cell removes it.
+    client.send({ op: "erase", cell: [3, 4, 5] });
     await waitFor(() => latest !== null && latest.cells.length === 0, 2000);
     deepEqual(latest!.cells, []);
 
     // Confirm the server persisted to disk (debounced).
-    client.send({ op: "toggle", x: 3, y: 4, z: 5 });
+    client.send({ op: "place", cell: [3, 4, 5] });
     await waitFor(() => latest !== null && latest.cells.length === 1, 2000);
     await waitFor(() => existsSync(filePath), 1000);
     const saved = JSON.parse(readFileSync(filePath, "utf8"));

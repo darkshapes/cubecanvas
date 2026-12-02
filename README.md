@@ -64,7 +64,8 @@ Environment variables for the server:
 JSON Syntax for the server:
 
 ```jsonc
-{ "op": "toggle", "x": 3, "y": 4, "z": 5 }   // place/remove a cube
+{ "op": "place", "cell": [3, 4, 5] }          // add a cube
+{ "op": "erase", "cell": [3, 4, 5] }          // remove a cube
 { "op": "reset" }                              // clear all cubes
 { "op": "setN", "n": 32 }                      // resize the lattice (clears cubes)
 { "op": "sync" }                               // request a resync
