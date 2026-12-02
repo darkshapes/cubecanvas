@@ -16,10 +16,11 @@ cubecanvas is a visual interface for machine-learning systems. It is a 3d widget
 ```bash
 git clone https://github.com/darkshapes/cubecanvas
 cd cubecanvas
-npx vite
+npm install
+npm run dev
 ```
 
-Your browser should then open automatically to `http://localhost:5173`.
+The browser should then open automatically to `https://localhost:5173`.
 
 ### Operation
 
@@ -37,42 +38,42 @@ Your browser should then open automatically to `http://localhost:5173`.
 
 ### Server
 
+The state server is embedded in the Vite dev server by default to manage the state endpoints (`/op`, `/stream`, `/state`,
+and the `/api` status JSON) on the same port. To run it standalone (e.g. to keep state running without the dev server):
+
 ```bash
 npm run server
 ```
 
-Service is located at http://localhost:8787
+The service is located at http://localhost:8787. Point the UI at it with
+`?server=localhost:8787`.
 
-### Parameters
+### API
 
 URL options for the UI:
 
 - `?server=<url>` — connect to that server, e.g. `?server=localhost:9000`.
 - `?server=off` — run fully offline (no server).
+- no option - the UI connects to its own origin
 
 Environment variables for the server:
 
 - `CUBECANVAS_PORT` — listen port (default `8787`).
 - `CUBECANVAS_DATA` — file to persist the cube state to in JSON.
-- `POST /op` :
-- `GET /stream` :
-- `GET /state` :
 
 JSON Syntax for the server:
 
 ```jsonc
-// client -> server
 { "op": "toggle", "x": 3, "y": 4, "z": 5 }   // place/remove a cube
 { "op": "reset" }                              // clear all cubes
 { "op": "setN", "n": 32 }                      // resize the lattice (clears cubes)
 { "op": "sync" }                               // request a resync
 
-// server -> client (after every op, and on connect)
+
 { "type": "state", "revision": 7, "n": 32, "cells": [[0, 0, 0], [3, 4, 5]] }
 ```
 
-`cells` is the set of placed cubes as `[x, y, z]` coordinates
-`revision` increases with every change.
+Client connects and sends `op`s to server. Server returns the state in both cases. `cells` defines the set of placed cubes as `[x, y, z]` coordinates. `revision` counts changes to the state.
 
 ### Disclosure
 

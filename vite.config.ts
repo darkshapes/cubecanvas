@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { cubeCanvasServer } from './src/vite-plugin.ts'
 
 export default defineConfig({
   root: '.',
@@ -6,8 +7,13 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
   },
+  plugins: [
+    // Serves the state server (/op, /stream, /state, /api) on the dev server.
+    // Pass a CUBECANVAS_DATA path to persist the cube state to a file.
+    cubeCanvasServer({ dataFile: process.env.CUBECANVAS_DATA || null }),
+  ],
   server: {
     port: 5173, // Vite's default, but we can change it
-    open: true, // opens browser automatically
+    open: true, // opens the browser at / (the SPA page)
   },
 })

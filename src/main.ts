@@ -21,7 +21,9 @@ const config = (() => {
     // `?server=off` (or `0`) disables the connection entirely.
     server: (() => {
       let url = params.get("server");
-      if (url === null) return "http://localhost:8787";
+      // Default to same-origin: the Vite dev server mounts the state
+      // endpoints (see vite-plugin.ts); `?server=<url>` overrides it.
+      if (url === null) return window.location.origin;
       if (url === "" || url === "off" || url === "0") return null;
       if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = "http://" + url;
       return url;

@@ -122,7 +122,7 @@ test("loadStateFromJSON skips out-of-bounds coordinates", () => {
 
 function mockRes(): ResLike & {
   status: number | null;
-  headers: Record<string, string> | null;
+  headers: Record<string, string | number> | null;
   body: string;
 } {
   return {
@@ -209,6 +209,21 @@ test("GET /state returns the snapshot as JSON with CORS", () => {
   strictEqual(res.headers?.["content-type"], "application/json");
   const parsed = JSON.parse(res.body);
   deepEqual(parsed.cells, [[1, 1, 1]]);
+});
+
+test("GET /api and GET / return the status JSON with CORS", () => {
+  const { state, handler } = makeRouter();
+  applyServerOp(state, { op: "toggle", x: 1, y: 1, z: 1 });
+  for (const url of ["/api", "/"]) {
+    const res = mockRes();
+    handler(mockReq("GET", url), res);
+    strictEqual(res.status, 200, url);
+    strictEqual(res.headers?.["access-control-allow-origin"], "*", url);
+    strictEqual(res.headers?.["content-type"], "application/json", url);
+    const parsed = JSON.parse(res.body);
+    strictEqual(parsed.name, "cubecanvas-server", url);
+    deepEqual(parsed.state.cells, [[1, 1, 1]], url);
+  }
 });
 
 test("GET /stream opens SSE, sends the initial snapshot, and tracks the client", () => {

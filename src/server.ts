@@ -9,12 +9,14 @@
 //   POST /op     body = a ClientOp            -> 200 { "ok": true }
 //   GET  /stream  text/event-stream           -> `data: <StateMessage>\n\n`
 //   GET  /state  application/json             -> the current StateMessage
+//   GET  /api    application/json             -> { name, state } (also /)
 //   OPTIONS *   preflight                     -> 204 + CORS headers
 //
 // The page is served from a different origin (the vite dev server), so every
 // response carries permissive CORS headers. Local-only, so `*` is fine.
 
 import http from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFileSync, writeFileSync, existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createLattice } from "./lattice.ts";
@@ -154,7 +156,7 @@ export interface ReqLike {
   on(event: string, cb: (...args: unknown[]) => void): void;
 }
 export interface ResLike {
-  writeHead(status: number, headers?: Record<string, string>): void;
+  writeHead(status: number, headers?: Record<string, string | number>): void;
   write(data: string): void;
   end(data?: string): void;
 }
@@ -191,7 +193,7 @@ export function createRouter(state: ServerState, deps: { clients: Set<ResLike>; 
     }
 
     // Attach CORS to every substantive response; returns res for chaining.
-    const head = (status: number, headers: Record<string, string> = {}): ResLike => {
+  const head = (status: number, headers: Record<string, string | number> = {}): ResLike => {
       res.writeHead(status, { ...CORS, ...headers });
       return res;
     };
@@ -234,7 +236,9 @@ export function createRouter(state: ServerState, deps: { clients: Set<ResLike>; 
       return;
     }
 
-    if (req.method === "GET" && url === "/") {
+    // Status JSON at both / (standalone server, no SPA) and /api (shared;
+    // the Vite dev server owns / for the SPA, so clients use /api there).
+    if (req.method === "GET" && (url === "/" || url === "/api")) {
       head(200, { "content-type": "application/json" }).end(
         JSON.stringify({ name: "cubecanvas-server", state: stateMessage(state) }),
       );
@@ -246,6 +250,10 @@ export function createRouter(state: ServerState, deps: { clients: Set<ResLike>; 
 }
 
 // --- HTTP server ---
+
+// A request handler bound to a state. `createRouter` produces one; both the
+// standalone server and the Vite dev plugin serve it.
+export type StateHandler = (req: IncomingMessage, res: ServerResponse) => void;
 
 export interface ServerHandle {
   port: number;
