@@ -111,7 +111,6 @@ function applyServerState(msg: StateMessage): void {
     scale = computeScale();
   }
   applyStateToLattice(lattice, msg);
-  currentDepthIndex = Math.max(0, Math.min(currentDepthIndex, Math.max(0, pickList?.count ?? 0) - 1));
   rebuildPickList();
 }
 
@@ -189,15 +188,16 @@ updateRotation();
 function rebuildPickList(): void {
   const ray = buildRay(screenPoint, projectionCenter, scale, f, rotation, lattice.N, rayScratch);
   const newPickList = createPickList(ray, lattice.N) as PickList;
-  // Restore persisted depth index, clamped to new count
+  // Restore the persisted depth index, clamped to this ray's count. The
+  // clamping is only applied to the pick list: currentDepthIndex is the
+  // wheel-set depth and must survive count dropping to 0 (cursor outside
+  // the cube) so re-entering the preview does not jump to the near surface.
   if (newPickList.count > 0) {
     newPickList.depthIndex = Math.min(currentDepthIndex, newPickList.count - 1);
   } else {
     newPickList.depthIndex = 0;
   }
   pickList = newPickList;
-  // Sync state to the new pick list's depth index
-  currentDepthIndex = pickList.depthIndex;
 }
 
 // Determine if a screen point (in CSS pixels) is inside the rendered cube face.
