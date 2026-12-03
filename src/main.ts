@@ -73,6 +73,8 @@ let yaw = 0, pitch = 0, roll = 0;
 let pickList: PickList | null = null;
 let cursorX = 0, cursorY = 0;
 const orbit = createOrbitState();
+// True while a candidate preview is drawn; idle spin pauses.
+let spinPaused = false;
 let frames = 0, lastFpsTime = 0, fps = 0;
 // Persisted depth index across pick list rebuilds
 let currentDepthIndex = 0;
@@ -262,7 +264,10 @@ function frame(timestamp: number): void {
     orbit.pending = false;
   }
   // Update rotation from spin (rad/s)
-  yaw += config.spin * (1/60); // assume 60fps for spin step
+  // Idle spin; paused while a candidate preview is drawn and while orbiting.
+  if (!spinPaused && !orbit.orbiting) {
+    yaw += config.spin * (1/60);
+  }
   updateRotation();
 
   // Project cursor to screen point (for pick list)
@@ -324,6 +329,8 @@ function frame(timestamp: number): void {
   // Update the large candidate display (bottom-right), always visible
   if (pickList) {
     const candidate = pickList.count > 0 && pickList.depthIndex < pickList.count ? getPickedCell(pickList) : null;
+    // A drawn candidate preview pauses the idle spin (resumed when it disappears).
+    spinPaused = candidate !== null;
     const candidateText = candidate
       ? `[${candidate.gx}, ${candidate.gy}, ${candidate.gz}]`
       : "";
