@@ -73,6 +73,9 @@ let yaw = 0, pitch = 0, roll = 0;
 let pickList: PickList | null = null;
 let cursorX = 0, cursorY = 0;
 const orbit = createOrbitState();
+// Wheel deltas accumulate until they reach ~3 mouse ticks before a single depth step.
+const WHEEL_STEP_THRESHOLD = 50; // ~1/2 ticks x 100 device px/tick
+let wheelAccumulator = 0;
 // True while a candidate preview is drawn; idle spin pauses.
 let spinPaused = false;
 let frames = 0, lastFpsTime = 0, fps = 0;
@@ -358,11 +361,13 @@ if (canvas) {
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     if (orbit.orbiting || !pickList || pickList.count === 0) return;
-    let delta = 0;
-    if (e.deltaY < 0) delta = 1;    // scroll up = move farther
-    else if (e.deltaY > 0) delta = -1; // scroll down = move nearer
-    // Update persisted depth and current pick list immediately
-    currentDepthIndex = Math.max(0, Math.min(currentDepthIndex + delta, pickList.count - 1));
+    // Accumulate wheel travel; step one depth cell only every ~3 mouse ticks.
+    wheelAccumulator += e.deltaY;
+    if (Math.abs(wheelAccumulator) < WHEEL_STEP_THRESHOLD) return;
+    // Scroll up (deltaY < 0) = move farther, scroll down = move nearer.
+    const steps = Math.trunc(wheelAccumulator / WHEEL_STEP_THRESHOLD);
+    wheelAccumulator %= WHEEL_STEP_THRESHOLD;
+    currentDepthIndex = Math.max(0, Math.min(currentDepthIndex - steps, pickList.count - 1));
     pickList.depthIndex = currentDepthIndex;
   }, { passive: false });
 
