@@ -14,7 +14,7 @@ const config = (() => {
   return {
     N: Math.max(1, Number(params.get("n")) || 16),
     focal: Math.max(1, Number(params.get("focal")) || 24),
-    spin: Math.max(0, Number(params.get("spin")) || 0.02),
+    spin: Math.min(0.25, Math.max(0.001, Number(params.get("spin")) || 0.02)),
     debug: params.has("debug") ? !(params.get("debug")?.startsWith("0") ?? false) : false,
     orbitOnDrag: !params.has("orbitOnDrag") || !(params.get("orbitOnDrag")?.startsWith("0") ?? false),
     // Local server to sync placed cubes against. `?server=` overrides the URL,
@@ -60,7 +60,7 @@ focalValueDisplay.textContent = String(config.focal);
 updateSliderTrackFill(focalSlider, config.focal, 1, 64);
 spinSlider.value = String(config.spin);
 spinValueDisplay.textContent = String(config.spin);
-updateSliderTrackFill(spinSlider, config.spin, 0, 1);
+updateSliderTrackFill(spinSlider, config.spin, 0.001, 0.25);
 debugCheckbox.checked = config.debug;
 
 // Application state
@@ -475,17 +475,17 @@ focalValueDisplay.addEventListener("input", () => {
 
 // Handle spin slider changes
 spinSlider.addEventListener("input", () => {
-  const val = Math.max(0, Math.min(1, Number(spinSlider.value) || config.spin));
+  const val = Math.max(0.001, Math.min(0.25, Number(spinSlider.value) || config.spin));
   spinSlider.value = String(val);
   spinValueDisplay.textContent = String(val);
-  updateSliderTrackFill(spinSlider, val, 0, 1);
+  updateSliderTrackFill(spinSlider, val, 0.001, 0.25);
 });
 
 spinSlider.addEventListener("change", () => {
-  const val = Math.max(0, Number(spinSlider.value) || config.spin);
+  const val = Math.max(0.001, Math.min(0.25, Number(spinSlider.value) || config.spin));
   config.spin = val;
   spinValueDisplay.textContent = String(val);
-  updateSliderTrackFill(spinSlider, val, 0, 1);
+  updateSliderTrackFill(spinSlider, val, 0.001, 0.25);
 });
 
 spinValueDisplay.addEventListener("keydown", (e) => {
@@ -496,17 +496,17 @@ spinValueDisplay.addEventListener("keydown", (e) => {
 });
 
 spinValueDisplay.addEventListener("blur", () => {
-  let val = Math.max(0, Math.min(1, Number(spinValueDisplay.textContent) || config.spin));
+  let val = Math.max(0.001, Math.min(0.25, Number(spinValueDisplay.textContent) || config.spin));
   config.spin = val;
   spinSlider.value = String(val);
   spinValueDisplay.textContent = String(val);
 });
 
 spinValueDisplay.addEventListener("input", () => {
-  const val = Math.max(0, Math.min(1, Number(spinValueDisplay.textContent) || config.spin));
+  const val = Math.max(0.001, Math.min(0.25, Number(spinValueDisplay.textContent) || config.spin));
   spinSlider.value = String(val);
   spinValueDisplay.textContent = String(val);
-  updateSliderTrackFill(spinSlider, Number(val) || config.spin, 0, 1);
+  updateSliderTrackFill(spinSlider, Number(val) || config.spin, 0.001, 0.25);
 });
 
 debugCheckbox.addEventListener("change", () => {
@@ -528,7 +528,7 @@ resetButton.addEventListener("click", () => {
 
   spinSlider.value = String(defaults.spin);
   spinValueDisplay.textContent = String(defaults.spin);
-  updateSliderTrackFill(spinSlider, defaults.spin, 0, 1);
+  updateSliderTrackFill(spinSlider, defaults.spin, 0.001, 0.25);
 
   // Reset config state
   config.N = defaults.N;
