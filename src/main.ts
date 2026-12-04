@@ -5,6 +5,7 @@ import type { PickList } from "./pick.ts";
 import { render, isPointInNearPolygon } from "./render.ts";
 import { updateDebugOverlay } from "./debug.ts";
 import { createOrbitState, beginOrbit, updateOrbit } from "./interface/orbit.ts";
+import { sanitizeCoordinateInput, resolveTypedCell } from "./interface/coordinate-input.ts";
 import { createStateClient, type StateClient } from "./client.ts";
 import { applyStateToLattice, type StateMessage } from "./protocol.ts";
 
@@ -83,6 +84,21 @@ let frames = 0, lastFpsTime = 0, fps = 0;
 let currentDepthIndex = 0;
 // Last text written to the candidate display (avoids redundant DOM writes)
 let lastCandidateText = "";
+// A complete [x,y,z] the user typed into the candidate display. Takes over the
+// preview when there is no hover candidate; cleared when the lattice size
+// changes (coordinates may be out of bounds at the new size).
+let typedCell: { gx: number; gy: number; gz: number } | null = null;
+// The candidate resolved by the most recent frame (hover or typed). Kept so
+// event handlers (e.g. the display's blur) can sync the field without
+// recomputing the pick list.
+let currentCandidate: { gx: number; gy: number; gz: number } | null = null;
+
+// Re-validate the typed cell against the current lattice size. Called whenever
+// lattice.N changes: a coordinate valid at one size may be out of bounds at
+// another, so it is dropped (typedCell = null) rather than clamped.
+function refreshTypedCell(): void {
+  typedCell = resolveTypedCell(candidateDisplay.textContent ?? "", lattice.N);
+}
 
 // Server connection for syncing placed cubes. Null when `?server=off`.
 let client: StateClient | null = null;
@@ -109,6 +125,7 @@ function applyServerState(msg: StateMessage): void {
     lattice = createLattice(msg.n);
     f = clampFocal(config.focal, lattice.N);
     scale = computeScale();
+    refreshTypedCell();
   }
   applyStateToLattice(lattice, msg);
   rebuildPickList();
@@ -124,6 +141,7 @@ function rebuildLocalLattice(n: number): void {
   lattice = createLattice(n);
   f = clampFocal(config.focal, lattice.N);
   scale = computeScale();
+  refreshTypedCell();
   rebuildPickList();
 }
 
@@ -288,6 +306,16 @@ function frame(timestamp: number): void {
   // Get placed faces (already sorted in render, but we also need for face count)
   const faces = getSortedFaces();
 
+  // The hover candidate (from the cursor's pick list), or null.
+  const hoverCandidate =
+    pickList && pickList.count > 0 && pickList.depthIndex < pickList.count
+      ? getPickedCell(pickList)
+      : null;
+  // The previewed candidate: the hover cell when available, otherwise the
+  // complete coordinate the user typed into the display.
+  const candidate = hoverCandidate ?? typedCell;
+  currentCandidate = candidate;
+
   // Render
   if (ctx && canvas && pickList) {
     render({
@@ -297,9 +325,7 @@ function frame(timestamp: number): void {
       N: lattice.N,
       occupied: lattice.occupied,
       faces,
-      pickCount: pickList.count,
-      pickDepthIndex: pickList.depthIndex,
-      pickCells: new Int32Array(pickList.cells),
+      candidate,
       projectionCenter,
       scale,
       f,
@@ -313,7 +339,6 @@ function frame(timestamp: number): void {
 
   // Update debug overlay
   if (config.debug && pickList) {
-    const candidate = pickList.count > 0 && pickList.depthIndex < pickList.count ? getPickedCell(pickList) : null;
     updateDebugOverlay(
       overlay,
       lattice.N,
@@ -329,11 +354,10 @@ function frame(timestamp: number): void {
     );
   }
 
-  // Update the large candidate display (bottom-right), always visible
-  if (pickList) {
-    const candidate = pickList.count > 0 && pickList.depthIndex < pickList.count ? getPickedCell(pickList) : null;
-    // A drawn candidate preview pauses the idle spin (resumed when it disappears).
-    spinPaused = candidate !== null;
+  // Update the large candidate display (bottom-left), always visible. It is the
+  // editable source of the typed coordinate, so it is only overwritten when not
+  // focused (otherwise the frame loop would clobber the user's edit in progress).
+  if (candidateDisplay !== document.activeElement) {
     const candidateText = candidate
       ? `[${candidate.gx}, ${candidate.gy}, ${candidate.gz}]`
       : "";
@@ -342,6 +366,8 @@ function frame(timestamp: number): void {
       candidateDisplay.textContent = candidateText;
     }
   }
+  // A drawn candidate preview pauses the idle spin (resumed when it disappears).
+  spinPaused = candidate !== null;
   requestAnimationFrame(frame);
 }
 
@@ -349,8 +375,12 @@ function frame(timestamp: number): void {
 if (canvas) {
   canvas.addEventListener("click", (e) => {
     if (orbit.orbiting || orbit.movedSinceDown) return; // orbit drags never place a cell
-    if (!pickList || pickList.count === 0) return;
-    const cell = getPickedCell(pickList);
+    // Place the cell the preview is on: the hovered cell, or the complete
+    // coordinate typed into the display when nothing is hovered.
+    const cell =
+      (pickList && pickList.count > 0 && pickList.depthIndex < pickList.count
+        ? getPickedCell(pickList)
+        : null) ?? typedCell;
     if (!cell) return;
     const { gx, gy, gz } = cell;
     const newState = lattice.toggle(gx, gy, gz);
@@ -394,6 +424,68 @@ if (canvas) {
     updateOrbit(orbit, { action: "end" });
   });
 }
+
+// --- Candidate display: type a cell coordinate to jump the preview ---
+// A contenteditable readout that doubles as an input. While the cursor is not
+// over the cube, typing "x,y,z" (digits and commas only) moves the preview to
+// that cell. A component that exceeds the lattice (>= N) is ignored, so the
+// preview jumps only when all three components are in bounds.
+//
+// Sanitize the field in place, keeping the caret at the end of the cleaned
+// value. Called on `input`, so it fires after the browser has inserted the
+// typed character.
+function sanitizeCandidateField(): void {
+  const current = candidateDisplay.textContent ?? "";
+  const clean = sanitizeCoordinateInput(current);
+  if (clean === current) return;
+  candidateDisplay.textContent = clean;
+  // Only reposition the caret when a rewrite actually happened; otherwise a
+  // fresh focus (which selects all) would have its selection collapsed on the
+  // first keystroke.
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0) {
+    const range = document.createRange();
+    range.selectNodeContents(candidateDisplay);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+}
+
+candidateDisplay.addEventListener("input", () => {
+  sanitizeCandidateField();
+  typedCell = resolveTypedCell(candidateDisplay.textContent ?? "", lattice.N);
+});
+
+candidateDisplay.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === "Escape") {
+    e.preventDefault();
+    candidateDisplay.blur();
+  }
+});
+
+// Select the whole value on focus so typing replaces it (phone-field style).
+candidateDisplay.addEventListener("focus", () => {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0) {
+    const range = document.createRange();
+    range.selectNodeContents(candidateDisplay);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+});
+
+// Leaving the field re-syncs it to the live candidate. The frame loop does not
+// write to a focused element, so this is the moment to catch up; it is done
+// directly (rather than via the frame loop) so an empty result clears the
+// stale typed text instead of leaving it in place.
+candidateDisplay.addEventListener("blur", () => {
+  const text = currentCandidate
+    ? `[${currentCandidate.gx}, ${currentCandidate.gy}, ${currentCandidate.gz}]`
+    : "";
+  lastCandidateText = text;
+  candidateDisplay.textContent = text;
+});
 
 // UI control changes
 // Handle N slider changes

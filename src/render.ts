@@ -75,9 +75,7 @@ export function render(state: {
   N: number;
   occupied: Uint8Array;
   faces: readonly { gx: number; gy: number; gz: number; axis: 0|1|2; side: -1|1 }[]; // placed faces, sorted far-to-nearest (descending depth)
-  pickCount: number;
-  pickDepthIndex: number;
-  pickCells: Int32Array; // flattened [gx,gy,gz]
+  candidate: { gx: number; gy: number; gz: number } | null; // previewed cell (hover or typed), null when none
   projectionCenter: Float64Array; // [cx, cy]
   scale: number;
   f: number;
@@ -92,9 +90,7 @@ export function render(state: {
     N,
     occupied,
     faces,
-    pickCount,
-    pickDepthIndex,
-    pickCells,
+    candidate,
     projectionCenter,
     scale,
     f,
@@ -321,12 +317,12 @@ export function render(state: {
     nearCornerCount = 0;
   }
 
-  // 4. Guidelines + ghost preview (only if there is a candidate cell)
-  if (pickCount > 0 && pickDepthIndex < pickCount) {
-    const i = pickDepthIndex * 3;
-    const gx = pickCells[i + 0]!;
-    const gy = pickCells[i + 1]!;
-    const gz = pickCells[i + 2]!;
+  // 4. Guidelines + ghost preview (only if there is a candidate cell, from
+  // hover or from a typed coordinate)
+  if (candidate !== null) {
+    const gx = candidate.gx;
+    const gy = candidate.gy;
+    const gz = candidate.gz;
     const cx = gx + 0.5, cy = gy + 0.5, cz = gz + 0.5;
 
     // Helper to check occupancy

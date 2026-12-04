@@ -11,7 +11,7 @@ const read = (rel: string): string => readFileSync(projectRoot + rel, "utf8");
 const runOutput = (run: { stdout?: string; stderr?: string }): string =>
   `${run.stdout ?? ""}${run.stderr ?? ""}`;
 
-// lattice/orbit live in src/interface; the rest stay at the src root.
+// lattice/orbit/coordinate-input live in src/interface; the rest stay at the src root.
 const srcModules = ["pick", "projection", "render", "main", "debug"];
 const emptyPlaceholder = "src/projection.ts";
 
@@ -42,6 +42,7 @@ test("only main.ts touches the DOM", () => {
     ...srcModules.filter((name) => name !== "main" && name !== "render"),
     "interface/lattice",
     "interface/orbit",
+    "interface/coordinate-input",
   ];
   const offenders = headless.filter((name) => domAccess(read(`src/${name}.ts`)).length > 0);
   assert.deepEqual(offenders, [], "interface/projection/debug modules must stay headless");

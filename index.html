@@ -128,8 +128,14 @@
     color: #5D5D5D;
     text-align: center;
     white-space: nowrap;
-    pointer-events: none;
-    user-select: none;
+    padding: 0 0.25ch;
+    border-radius: 0.5ch;
+    cursor: text;
+    user-select: text;
+  }
+  #candidate-display:focus {
+    outline: 2px dashed rgba(255, 255, 255, 0.5);
+    outline-offset: 2px;
   }
   #server-dot {
     display: inline-block;
@@ -158,6 +164,6 @@
   </div>
 </div>
 <div id="crosshair"></div>
-  <div id="candidate-display"></div>
+  <div id="candidate-display" contenteditable="true" spellcheck="false" title="type x,y,z to jump"></div>
 <script type="module" src="/src/main.ts"></script>
 </html>
