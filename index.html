@@ -84,7 +84,7 @@
     color: #5D5D5D;
     font-family: Helvetica, Lucida Sans, Arial, sans-serif;
     font-size: 14px;
-    padding: .25ch 1ch;
+    padding: .25ch .25ch;
     margin: 0ch;
     border-radius: .5ch;
     /* min-width: 24px; */
@@ -107,6 +107,9 @@
     outline: none;
     padding: 0;
     margin: 0;
+  }
+  .slider-value-bubble:focus {
+    outline: 2px inset rgba(255, 255, 255, 0.5);
   }
   #crosshair {
     position: absolute;
@@ -134,7 +137,7 @@
     user-select: text;
   }
   #candidate-display:focus {
-    outline: 2px dashed rgba(255, 255, 255, 0.5);
+    outline: 2px rgba(255, 255, 255, 0.5);
     outline-offset: 2px;
   }
   #server-dot {
