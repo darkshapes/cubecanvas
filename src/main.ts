@@ -372,8 +372,24 @@ function frame(timestamp: number): void {
 }
 
 // Input handling
+// The editable fields that own their typing: the candidate display plus the
+// three slider value bubbles. Any other focused element is neutral.
+function isEditableField(el: Element | null): el is HTMLElement {
+  return (
+    el === candidateDisplay ||
+    el === nValueDisplay ||
+    el === focalValueDisplay ||
+    el === spinValueDisplay
+  );
+}
+
 if (canvas) {
   canvas.addEventListener("click", (e) => {
+    // Clicking the scene drops focus from any editable field so the next
+    // number keystroke steers to the candidate field (see the window keydown
+    // listener below).
+    const active = document.activeElement;
+    if (isEditableField(active)) active.blur();
     if (orbit.orbiting || orbit.movedSinceDown) return; // orbit drags never place a cell
     // Place the cell the preview is on: the hovered cell, or the complete
     // coordinate typed into the display when nothing is hovered.
@@ -634,6 +650,16 @@ resetButton.addEventListener("click", () => {
   rebuildPickList();
   // Server-authoritative: resetting N to the default also clears cells there.
   client?.send({ op: "setN", n: defaults.N });
+});
+
+// Steer stray number keystrokes to the candidate field: a digit pressed while
+// no editable field is focused focuses the candidate display so the digit
+// lands there. The first digit grabs focus; subsequent digits and commas then
+// go to the field normally. No preventDefault: the character is wanted.
+window.addEventListener("keydown", (e) => {
+  if (!/^[0-9]$/.test(e.key)) return;
+  if (isEditableField(document.activeElement)) return;
+  candidateDisplay.focus();
 });
 
 // Keyboard shortcuts
