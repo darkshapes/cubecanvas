@@ -1,5 +1,5 @@
 // src/render.ts
-// Rendering module for CubeCanvas. No allocation inside the frame loop.
+// Rendering module for DarkMatter. No allocation inside the frame loop.
 // Preallocates scratch buffers and reuses them.
 
 import { project } from "./projection.ts";

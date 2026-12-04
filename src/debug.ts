@@ -1,4 +1,4 @@
-// Debug overlay for CubeCanvas. Toggled with 'g' key.
+// Debug overlay for DarkMatter. Toggled with 'g' key.
 // Shows: lattice N, placed count, drawn face count, candidate cell, depth index, fps.
 
 export function updateDebugOverlay(

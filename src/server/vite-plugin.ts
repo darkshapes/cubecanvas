@@ -1,4 +1,4 @@
-// Vite plugin: serve the cubecanvas state server from the dev server.
+// Vite plugin: serve the darkmatter state server from the dev server.
 //
 // Mounts the state endpoints (/op, /stream, /state, and the /api status JSON)
 // onto the Vite dev server so one command (`npm run dev`) starts everything
@@ -19,7 +19,7 @@ import {
 // Paths this plugin owns; everything else (including /) falls through to Vite.
 const STATE_PATHS = new Set(["/op", "/stream", "/state", "/api"]);
 
-export interface CubeCanvasServerOptions {
+export interface DarkMatterServerOptions {
   // Lattice size for a fresh (unpersisted) state.
   n?: number;
   // JSON file to persist the state to (debounced); null disables persistence.
@@ -30,7 +30,7 @@ export interface CubeCanvasServerOptions {
   state?: ServerState;
 }
 
-export function cubeCanvasServer(options: CubeCanvasServerOptions = {}): Plugin {
+export function cubeCanvasServer(options: DarkMatterServerOptions = {}): Plugin {
   const filePath = options.dataFile ?? null;
   const loaded = filePath ? readStateFile(filePath) : null;
   const state =
@@ -49,7 +49,7 @@ export function cubeCanvasServer(options: CubeCanvasServerOptions = {}): Plugin 
     try {
       writeFileSync(filePath, serializeState(state));
     } catch (err) {
-      console.error("cubecanvas-server: failed to save state:", err);
+      console.error("darkmatter-server: failed to save state:", err);
     }
   }
 
@@ -61,7 +61,7 @@ export function cubeCanvasServer(options: CubeCanvasServerOptions = {}): Plugin 
   const handler = createRouter(state, { clients, scheduleSave });
 
   return {
-    name: "cubecanvas:server",
+    name: "darkmatter:server",
     configureServer(server) {
       // Runs in the config phase, before Vite's own middleware is added, so
       // the state routes win over static-file serving.
@@ -74,7 +74,7 @@ export function cubeCanvasServer(options: CubeCanvasServerOptions = {}): Plugin 
         next();
       });
       server.httpServer?.on("close", flushSave);
-      server.config.logger.info("cubecanvas server: state endpoints mounted (/op, /stream, /state, /api)");
+      server.config.logger.info("darkmatter server: state endpoints mounted (/op, /stream, /state, /api)");
     },
   };
 }

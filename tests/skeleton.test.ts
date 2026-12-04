@@ -98,7 +98,7 @@ test("main.ts is reachable as a module and fails only because there is no DOM", 
 test("tsc --noEmit exits 0 on a tree of empty placeholder modules", () => {
   // Phase 0 promises the typecheck passes before any application code exists.
   // An isolated tree proves it without depending on what later phases add.
-  const dir = mkdtempSync(tmpdir() + "/cubecanvas-empty-");
+  const dir = mkdtempSync(tmpdir() + "/darkmatter-empty-");
   try {
     mkdirSync(dir + "/src");
     writeFileSync(dir + "/tsconfig.json", read("tsconfig.json"));

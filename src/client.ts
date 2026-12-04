@@ -1,4 +1,4 @@
-// Browser client for the local cubecanvas server.
+// Browser client for the local darkmatter server.
 //
 // The SSE parser and the reconnection orchestrator are pure logic with an
 // injectable transport, so they are tested headless. The default transport

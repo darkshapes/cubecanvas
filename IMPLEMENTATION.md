@@ -1,6 +1,6 @@
-# CubeCanvas — implementation plan
+# DarkMatter — implementation plan
 
-Step-by-step process to build the software described in `cubecanvas.md`.
+Step-by-step process to build the software described in `darkmatter.md`.
 
 Work is divided into phases. Each phase groups steps by concern and ends with a set of completion tests. Do not start the next phase until the current phase's tests pass.
 
@@ -18,6 +18,7 @@ npm run typecheck → tsc --noEmit
 Goal: a runnable static page with one `<canvas>` and a TypeScript project that type-checks.
 
 Steps:
+
 1. Create `package.json` with scripts:
    - `test` → `node --test tests/`
    - `typecheck` → `tsc --noEmit`
@@ -27,6 +28,7 @@ Steps:
 5. Verify `npx http-server . -p 5173` serves the page and the canvas clears each frame without console errors.
 
 Completion tests:
+
 - `tsc --noEmit` exits 0 with no errors.
 - Opening `http://localhost:5173/` shows a blank canvas sized to the viewport at `devicePixelRatio` (sharp, not blurry).
 - No console errors on load.
@@ -39,8 +41,9 @@ Completion tests:
 Goal: headless occupancy store. `lattice.ts` and `pick.ts` MUST NOT touch the DOM.
 
 Steps:
+
 1. Implement `createLattice(N)` returning a plain object holding:
-    - `N` (any positive integer, minimum 1),
+   - `N` (any positive integer, minimum 1),
    - `occupied: Uint8Array(N³)` (0 empty, 1 placed),
    - `toggle(gx, gy, gz)` flipping one cell and returning the new state (`0` or `1`),
    - `inBounds(gx, gy, gz)` bounds test,
@@ -52,6 +55,7 @@ Steps:
 5. No DOM access anywhere in the file.
 
 Completion tests (`tests/lattice.test.ts`):
+
 - Index round-trip: `encode(gx, gy, gz)` then `decode(i)` returns the original triplet for all cells.
 - `toggle` flips state; `toggle` twice restores the original state.
 - Out-of-bounds neighbour yields a face; a shared internal face (both cells placed) yields none.
@@ -66,18 +70,20 @@ Completion tests (`tests/lattice.test.ts`):
 Goal: headless 3D→2D projection with rotation, perspective, and fit-scale. No DOM access.
 
 Steps:
+
 1. Implement rotation matrix builder: yaw about `y`, pitch about `x`, roll about `z`, in object space on a fixed lattice frame. Compose into a single 3×3 matrix.
 2. Implement `project(p, center, scale, f)`:
-    - Rotation is performed about the cube's center (N/2, N/2, N/2). The cube occupies [0, N]^3.
-    - Screen point: `s = center + scale * (pv.x * f / (f + pv.z), -pv.y * f / (f + pv.z))` where pv = rotated + translated point.
-    - Screen `y` increases downward — negate the y component.
+   - Rotation is performed about the cube's center (N/2, N/2, N/2). The cube occupies [0, N]^3.
+   - Screen point: `s = center + scale * (pv.x * f / (f + pv.z), -pv.y * f / (f + pv.z))` where pv = rotated + translated point.
+   - Screen `y` increases downward — negate the y component.
 3. Implement `unproject(s, center, scale, f, rotation)` inverting the projection (transpose the rotation matrix, giving object-space ray through the cursor).
 4. Implement `fitScale(N, viewportW, viewportH, f)` deriving pixels-per-cell so the cube fits ~80% of the viewport across all three axes. Must be recomputed on `N` change and on resize.
-    - The cube extends from (0,0,0) to (N,N,N) with rotation about its center.
+   - The cube extends from (0,0,0) to (N,N,N) with rotation about its center.
 5. `f` in units of lattice cells, `f >= 1.5 * N`. Expose it (parameter, not hardcoded).
 6. No DOM access. No allocation hot paths (preallocate scratch matrices/vectors).
 
 Completion tests (`tests/projection.test.ts`):
+
 - `project` then `unproject` round-trips within `1e-6` for arbitrary object points.
 - `unproject` is the inverse of `project` for any rotation, not just identity (test with non-zero yaw/pitch/roll).
 - `N = 16` and `N = 1024` both fit inside the viewport at the computed `scale` (projected extents ≤ 80% of viewport).
@@ -91,6 +97,7 @@ Completion tests (`tests/projection.test.ts`):
 Goal: headless ray construction, Amanatides–Woo grid march, pick list, depth index. No DOM access.
 
 Steps:
+
 1. Implement `buildRay(cursorScreen, center, scale, f, rotation)` constructing an object-space ray `o + t*dir` from the camera through the cursor (invert rotation by transposing it).
 2. Implement `march(ray, N)` — Amanatides–Woo grid march:
    - Scale ray by `N`, offset by cell origin, so it walks unit cells.
@@ -102,6 +109,7 @@ Steps:
 5. Implement depth index: clamp to list bounds; wheel changes depth by one cell per notch with hysteresis; arrow up/down and page up/down map to the same action.
 
 Completion tests (`tests/pick.test.ts`):
+
 - A ray through the lattice centre returns `N` cells in near-to-far order.
 - A ray along an axis with a zero component returns finite `tMax` (no `NaN`).
 - A ray missing the volume returns an empty pick list.
@@ -116,6 +124,7 @@ Completion tests (`tests/pick.test.ts`):
 Goal: the swappable leaf renderer. Nothing outside `render.ts` calls `ctx`.
 
 Steps:
+
 1. Implement the fixed draw order per frame (later items paint over earlier ones):
    1. far shell edges
    2. opaque placed faces (front to back)
@@ -131,6 +140,7 @@ Steps:
 9. Preallocate scratch arrays sized to max expected face and pick counts; grow on demand, never per frame.
 
 Completion tests (render tests are visual/behavioural; verify via `main.ts` integration plus headless checks where possible):
+
 - Shell edges render as exactly 12 segments in a single path (verify via integration: wireframe cube visible on hollow lattice).
 - Placed faces appear only on the boundary of placed clusters; a fully filled 2×2×2 block shows zero internal faces.
 - Ghost renders translucent with outline; placed cubes render opaque.
@@ -145,26 +155,28 @@ Completion tests (render tests are visual/behavioural; verify via `main.ts` inte
 Goal: wire canvas, RAF loop, input, and `N` config together.
 
 Steps:
+
 1. Canvas setup: apply `devicePixelRatio` to backing store; recompute `scale` on `N` change and on resize; handle `devicePixelRatio` changes.
 2. RAF loop: clear canvas, update rotation (spin rad/s, 0 freezes), call render with current state.
 3. Input wiring:
    - `click` toggles the candidate cell; suppress `click` if the pointer moved more than 3 px while down (orbiting never places a cell).
    - `wheel` changes depth index (§R6, Phase 3).
-    - Drag (no modifier) orbits the cube, but only if the drag started with the cursor outside the projected cube; orbiting must not toggle cells.
+   - Drag (no modifier) orbits the cube, but only if the drag started with the cursor outside the projected cube; orbiting must not toggle cells.
    - Do not warp the hardware cursor; draw a crosshair inside the canvas instead.
 4. `N` config: changeable at runtime by UI control or query parameter (`?n=64`). Changing `N` discards placed cells and rebuilds.
-    - Any positive integer N is allowed; no rounding to multiples of 16.
+   - Any positive integer N is allowed; no rounding to multiples of 16.
 5. Expose config through `?param=` on the URL (`n`, `focal`, `spin`, `orbitOnDrag`, `debug`) and the DOM control panel.
 6. No module imports from `main.ts` (main imports the modules, not vice versa).
 7. No allocation inside the frame loop.
 
 Completion tests:
+
 - On load: one rotating transparent wireframe cube, no other geometry.
 - Move `N` at runtime (UI or `?n=`): the cube rebuilds and stays hollow.
 - Wheel changes the depth index; `z <i>/<count>` readout updates; the ghost moves along the view axis.
 - Orbit-drag never places a cell; a still click places one.
 - `g` toggles the debug overlay (delegated to Phase 6); `r` resets placed cells to hollow.
- - `?n=1024` reports the ~1 GiB allocation before making it (known hard part) and does not allocate silently.
+- `?n=1024` reports the ~1 GiB allocation before making it (known hard part) and does not allocate silently.
 
 ---
 
@@ -173,11 +185,13 @@ Completion tests:
 Goal: `g` key toggles a debug overlay.
 
 Steps:
+
 1. Implement overlay showing: lattice `N`, placed count, drawn face count, candidate cell, depth index, fps.
 2. Wire `g` key to toggle visibility in `main.ts`.
 3. Overlay text must not overlap the cube.
 
 Completion tests:
+
 - Pressing `g` toggles the overlay on/off.
 - Overlay reports `N`, placed count, drawn face count, candidate, depth, fps.
 - Pressing `r` restores the lattice to hollow (placed count → 0).
@@ -189,11 +203,13 @@ Completion tests:
 Goal: run the full acceptance suite against `?n=16` and `?n=64`.
 
 Steps:
+
 1. Run `npm test` and `npm run typecheck`; both must pass.
 2. Open `http://localhost:5173/?n=16` and `http://localhost:5173/?n=64`; verify each acceptance item below.
 3. Test `?n=1024` renders and rotates, with placed-face count and fps reported rather than assumed.
 
-Acceptance checklist (from `cubecanvas.md` §11):
+Acceptance checklist (from `darkmatter.md` §11):
+
 1. On load: one rotating transparent wireframe cube, no other geometry.
 2. Move `N` at runtime; the cube rebuilds and stays hollow.
 3. Hover inside the shell: one ghost cube plus `x`/`y`/`z` guidelines to the shell wall appear; leave the shell: both disappear.
@@ -208,6 +224,7 @@ Acceptance checklist (from `cubecanvas.md` §11):
 12. `?n=1024` renders and rotates, with placed-face count and fps reported rather than assumed.
 
 Completion tests:
+
 - All 12 acceptance items pass on both `?n=16` and `?n=64`.
 - `npm test` and `npm run typecheck` exit 0.
 - `?n=1024` loads without silent allocation and reports stats.

@@ -1,21 +1,21 @@
 ---
 language:
   - en
-library_name: cubecanvas
+library_name: darkmatter
 license_name: MPL-2.0 + Commons Clause 1.0
 ---
 
 ![a white wireframe cube floats over a black background. inside the cube are several solid white cubes and a crosshair on a translucent cube.](Screenshot.png?raw=true)
 
-## cubecanvas <br>
+## darkmatter <br>
 
-cubecanvas is a visual interface for machine-learning systems. It is a 3d widget guiding precise observations and alterations of ml-related systems by reducing dimensionality to a human comprehensible spatial representation of nested cubes.
+darkmatter is a visual interface for machine-learning systems. It is a 3d widget guiding precise observations and alterations of ml-related systems by reducing dimensionality to a human comprehensible spatial representation of nested cubes.
 
 ### Installation
 
 ```bash
-git clone https://github.com/darkshapes/cubecanvas
-cd cubecanvas
+git clone https://github.com/darkshapes/darkmatter
+cd darkmatter
 npm install
 npm run dev
 ```
@@ -58,8 +58,8 @@ URL options for the UI:
 
 Environment variables for the server:
 
-- `CUBECANVAS_PORT` — listen port (default `8787`).
-- `CUBECANVAS_DATA` — file to persist the cube state to in JSON.
+- `DARKMATTER_PORT` — listen port (default `8787`).
+- `DARKMATTER_DATA` — file to persist the cube state to in JSON.
 
 JSON Syntax for the server:
 

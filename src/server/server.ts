@@ -241,7 +241,7 @@ export function createRouter(state: ServerState, deps: { clients: Set<ResLike>; 
     // the Vite dev server owns / for the SPA, so clients use /api there).
     if (req.method === "GET" && (url === "/" || url === "/api")) {
       head(200, { "content-type": "application/json" }).end(
-        JSON.stringify({ name: "cubecanvas-server", state: stateMessage(state) }),
+        JSON.stringify({ name: "darkmatter-server", state: stateMessage(state) }),
       );
       return;
     }
@@ -288,7 +288,7 @@ export function createServer(opts: CreateServerOptions = {}): Promise<ServerHand
       try {
         writeFileSync(filePath, serializeState(state));
       } catch (err) {
-        console.error("cubecanvas-server: failed to save state:", err);
+        console.error("darkmatter-server: failed to save state:", err);
       }
     }
   }
@@ -305,7 +305,7 @@ export function createServer(opts: CreateServerOptions = {}): Promise<ServerHand
 
   return new Promise((resolve, reject) => {
     server.on("error", (err) => {
-      console.error("cubecanvas-server: bind failed:", err);
+      console.error("darkmatter-server: bind failed:", err);
       reject(err);
     });
     server.listen(opts.port ?? DEFAULT_PORT, () => {
@@ -329,15 +329,15 @@ export function createServer(opts: CreateServerOptions = {}): Promise<ServerHand
 
 // CLI entry: node src/server/server.ts
 export async function runServer(): Promise<void> {
-  const port = Number(process.env.CUBECANVAS_PORT ?? DEFAULT_PORT);
-  const filePath = process.env.CUBECANVAS_DATA;
+  const port = Number(process.env.DARKMATTER_PORT ?? DEFAULT_PORT);
+  const filePath = process.env.DARKMATTER_DATA;
   const loaded = filePath ? readStateFile(filePath) : null;
   const state = loaded
     ? ({ ...createServerState(1), ...loaded } as ServerState)
     : createServerState(16);
   const handle = await createServer({ port, state, filePath });
   console.log(
-    `cubecanvas-server listening on http://localhost:${handle.port} (N=${state.N}, revision=${state.revision})`,
+    `darkmatter-server listening on http://localhost:${handle.port} (N=${state.N}, revision=${state.revision})`,
   );
 }
 

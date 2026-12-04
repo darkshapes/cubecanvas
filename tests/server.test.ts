@@ -233,7 +233,7 @@ test("GET /api and GET / return the status JSON with CORS", () => {
     strictEqual(res.headers?.["access-control-allow-origin"], "*", url);
     strictEqual(res.headers?.["content-type"], "application/json", url);
     const parsed = JSON.parse(res.body);
-    strictEqual(parsed.name, "cubecanvas-server", url);
+    strictEqual(parsed.name, "darkmatter-server", url);
     deepEqual(parsed.state.cells, [[1, 1, 1]], url);
   }
 });

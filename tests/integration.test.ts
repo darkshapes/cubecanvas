@@ -11,7 +11,7 @@ import { createServer, createServerState } from "../src/server/server.ts";
 import { createStateClient } from "../src/client.ts";
 
 test("real round trip: server + fetch transport", async (t) => {
-  const dir = mkdtempSync(tmpdir() + "/cubecanvas-e2e-");
+  const dir = mkdtempSync(tmpdir() + "/darkmatter-e2e-");
   const filePath = dir + "/state.json";
   let handle: Awaited<ReturnType<typeof createServer>>;
   try {

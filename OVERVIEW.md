@@ -1,10 +1,10 @@
-#    Comprehensive Codebase Overview
+# Comprehensive Codebase Overview
 
     1. Overall Project Structure
 
     This is a TypeScript project for an interactive 3D wireframe cube visualization using Canvas 2D. The project follows a modular architecture:
 
-    cubecanvas/
+    darkmatter/
     ├── src/
     │   ├── main.ts        # Application entry point, UI wiring, animation loop
     │   ├── lattice.ts     # Lattice occupancy grid (N³)

@@ -9,8 +9,8 @@ export default defineConfig({
   },
   plugins: [
     // Serves the state server (/op, /stream, /state, /api) on the dev server.
-    // Pass a CUBECANVAS_DATA path to persist the cube state to a file.
-    cubeCanvasServer({ dataFile: process.env.CUBECANVAS_DATA || null }),
+    // Pass a DARKMATTER_DATA path to persist the cube state to a file.
+    cubeCanvasServer({ dataFile: process.env.DARKMATTER_DATA || null }),
   ],
   server: {
     port: 5173, // Vite's default, but we can change it

@@ -1,4 +1,4 @@
-# CubeCanvas — build instructions
+# DarkMatter — build instructions
 
 A desktop-style web window showing one rotating transparent wireframe cube, divided invisibly into a large `N³` lattice. Hovering places a ghost interior cube plus guideline crosshairs; clicking toggles it visible or hidden.
 
@@ -16,11 +16,11 @@ Audience: the developer or agent implementing this. Follow it literally, then ru
 
 Use these names in code and comments so future edits do not blur them.
 
-| Name | What it is | Visible? |
-| --- | --- | --- |
-| lattice | the `N³` division of the main cube | never |
-| guidelines | the 3-axis crosshair at the hovered cell | only while hovering |
-| faces | surfaces between a placed cell and an empty one | yes |
+| Name       | What it is                                      | Visible?            |
+| ---------- | ----------------------------------------------- | ------------------- |
+| lattice    | the `N³` division of the main cube              | never               |
+| guidelines | the 3-axis crosshair at the hovered cell        | only while hovering |
+| faces      | surfaces between a placed cell and an empty one | yes                 |
 
 "Grid lines corresponding to the x and y of the cursor" means the **guidelines** item. Never draw lattice edges.
 
@@ -159,13 +159,13 @@ hover           → toggle : pointerup, moved <= 3px
 
 ## 6. Configuration
 
-| Key | Default | Range | Notes |
-| --- | --- | --- | --- |
-| `n` | `16` | `16, 32, 48 …` | multiple of 16, rounded up |
-| `focal` | `1.5 * n` | `> n` | lattice cells |
-| `spin` | `0.15` | any | rad/s, 0 freezes |
-| `orbitOnDrag` | `true` | bool | |
-| `debug` | `false` | bool | `g` toggles |
+| Key           | Default   | Range          | Notes                      |
+| ------------- | --------- | -------------- | -------------------------- |
+| `n`           | `16`      | `16, 32, 48 …` | multiple of 16, rounded up |
+| `focal`       | `1.5 * n` | `> n`          | lattice cells              |
+| `spin`        | `0.15`    | any            | rad/s, 0 freezes           |
+| `orbitOnDrag` | `true`    | bool           |                            |
+| `debug`       | `false`   | bool           | `g` toggles                |
 
 Expose all through `?param=` on the URL and a small DOM control panel. Panel text must not overlap the cube.
 
@@ -184,7 +184,7 @@ tests/pick.test.ts
 tests/projection.test.ts
 package.json        scripts only, no runtime deps
 tsconfig.json       strict, noUncheckedIndexedAccess
-cubecanvas.md       this file
+darkmatter.md       this file
 ```
 
 ## 8. Dependencies
